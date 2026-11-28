@@ -653,12 +653,7 @@ export class ChatBotController extends BaseController {
                 break;
               case 'getUbicacion': {
                 const ubicacionMsg = [...botServer.iaHistorial[chatId].msgs].reverse().find(m=>m.data?.location?.coords)?.data.location
-                const ubicacionLink = botServer.iaHistorial[chatId].ubicacion
-                // Se usa la más reciente entre la compartida por WhatsApp y la del enlace de verificación facial
-                if (ubicacionLink && (!ubicacionMsg || new Date(ubicacionLink.fecha).getTime() > Number(ubicacionMsg.timestamp ?? 0)))
-                  output = { latitud: ubicacionLink.latitud, longitud: ubicacionLink.longitud }
-                else
-                  output = { latitud: ubicacionMsg?.coords?.latitude ?? null, longitud: ubicacionMsg?.coords?.longitude ?? null }
+                output = { latitud: ubicacionMsg?.coords?.latitude ?? null, longitud: ubicacionMsg?.coords?.longitude ?? null }
                 break;
               }
               case 'getVerificacionFacial': {

@@ -629,7 +629,7 @@ export class AsistenciaController extends BaseController {
   }
 
   // Resultado de un intento de verificación facial (lo manda back). Con OK, o FALLO al agotar los
-  // intentos, el resultado y la ubicación del enlace quedan en la sesión y se avisa al chat.
+  // intentos, el resultado queda en la sesión y se avisa al chat con un msg que lleva la ubicación del enlace.
   async setResultadoVerificacion(req: any, res: Response, next: NextFunction) {
     const encTelNro = String(req.body?.encTelNro ?? '')
     const encontrado = req.body?.encontrado === true
@@ -655,10 +655,7 @@ export class AsistenciaController extends BaseController {
 
       if (resultado !== 'PENDIENTE') {
         verificacion.resultado = resultado
-        // La ubicación del enlace reemplaza a la de WhatsApp: no se vuelve a pedir
-        if (verificacion.ubicacion)
-          botServer.iaHistorial[chatId].ubicacion = verificacion.ubicacion
-        this.avisarVerificacionTerminada(chatId)
+        this.avisarVerificacionTerminada(chatId, verificacion.ubicacion)
       }
 
       this.jsonRes({ resultado, intentosRestantes }, res)
@@ -702,8 +699,12 @@ export class AsistenciaController extends BaseController {
 
   // Dispara el agente para el chat con un mensaje interno, sin esperar a que escriba el vigilador.
   // Las respuestas quedan sin enviar para que las levante la consulta de mensajes del chat (GET chatagent).
-  private avisarVerificacionTerminada(chatId: string) {
-    chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, {})
+  // La ubicación tomada por el enlace viaja en el msg, con el mismo formato que la compartida por WhatsApp.
+  private avisarVerificacionTerminada(chatId: string, ubicacion: any) {
+    const data = ubicacion
+      ? { location: { coords: { latitude: ubicacion.latitud, longitude: ubicacion.longitud }, timestamp: new Date(ubicacion.fecha).getTime() } }
+      : {}
+    chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data)
       .then(({ nuevos }) => nuevos.forEach((m: any) => { m.sendIt = false }))
       .catch((error: any) => console.error(`[IA][${chatId}] Aviso de verificación facial falló: ${error?.message}`))
   }
