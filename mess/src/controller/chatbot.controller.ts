@@ -438,7 +438,7 @@ export class ChatBotController extends BaseController {
         botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', debug: true }
         botServer.iaHistorial[chatId].msgs.push({ id: 0, role: "system", content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
       }
-      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: role, content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: false });
+      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: 'user', content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: false });
       botServer.iaHistorial[chatId].timestamp = Date.now()
 
       // Ubicación compartida (WhatsApp o simulada desde el chat): la usan las funciones de asistencia
