@@ -373,10 +373,10 @@ export class BotServer {
 
             if (/^_event_(media|document)_/.test(ctx.body)) {
               const { mimetype, filename } = Utils.getFileData(ctx)
-              const estado = await personalController.getPersonaState(ctx.from)
               const localPath = await this.adapterProvider.saveFile(ctx, { path: FileUploadController.getTempPath() })
-              data = { mimetype, filename, tempfilename: localPath.split('\\').pop() }
-              message = `Se recibió un archivo adjunto (${filename})`
+              const tempfilename = localPath.split('\\').pop()
+              data = { file: { mimetype, filename, tempfilename } }
+              message = `Se recibió un archivo adjunto (${filename}, ${mimetype}). Quedó guardado en temp como ${tempfilename}.`
             }
             if (ctx.body.startsWith('_event_location_')) {
               const latitude = Number(ctx.latitude ?? ctx.message?.locationMessage?.degreesLatitude)
@@ -394,7 +394,7 @@ export class BotServer {
             }
             nuevos.forEach(m => m.sendIt = true)
           
-            console.log(ctx)
+            console.log(`TEST: [IA][${ctx.from}]`, ctx)
           } catch (error) {
             console.error(`[IA][${ctx.from}] ${error?.message}`)
           }
