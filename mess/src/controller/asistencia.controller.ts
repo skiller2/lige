@@ -705,7 +705,7 @@ export class AsistenciaController extends BaseController {
     const data = ubicacion
       ? { location: { coords: { latitude: ubicacion.latitud, longitude: ubicacion.longitud }, timestamp: new Date(ubicacion.fecha).getTime() } }
       : {}
-    chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data)
+    chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, 'Interno')
       .then(({ nuevos }) => nuevos.forEach((m: any) => { m.sendIt = false }))
       .catch((error: any) => console.error(`[IA][${chatId}] Aviso de verificación facial falló: ${error?.message}`))
   }

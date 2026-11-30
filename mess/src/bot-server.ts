@@ -375,18 +375,18 @@ export class BotServer {
               const { mimetype, filename } = Utils.getFileData(ctx)
               const localPath = await this.adapterProvider.saveFile(ctx, { path: FileUploadController.getTempPath() })
               const tempfilename = localPath.split('\\').pop()
-              data = { file: { mimetype, filename, tempfilename } }
+              data = { file: { mimetype, filename, tempfilename, ctx } }
               message = `Se recibió un archivo adjunto (${filename}, ${mimetype}). Quedó guardado en temp como ${tempfilename}.`
             }
             if (ctx.body.startsWith('_event_location_')) {
-              const latitude = Number(ctx.latitude ?? ctx.message?.locationMessage?.degreesLatitude)
-              const longitude = Number(ctx.longitude ?? ctx.message?.locationMessage?.degreesLongitude)
-              // Mismo formato que el chat del front: la lee la tool getUbicacion
-              data = { location: { coords: { latitude, longitude }, timestamp: Date.now() } }
-              message = `Ubicación compartida: ${latitude}, ${longitude}`
+              const latitude = ctx.latitude
+              const longitude = ctx.longitude
+              
+              data = { location: { latitude, longitude, ctx} }
+              message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
 
-            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data)
+            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, 'user')
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
             for (const m of nuevos.filter(m => m.role === 'assistant' && m.debug == false)) {

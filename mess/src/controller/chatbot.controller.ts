@@ -417,7 +417,7 @@ export class ChatBotController extends BaseController {
     return this.jsonRes({ 'response': nuevos }, res, 'ok');
   }
 
-  async chatAgentProcess(chatId, message: string, data: any) {
+  async chatAgentProcess(chatId, message: string, data: any, role: string) {
     let recall = false
     let vuelta = 0
     const usuario = ""
@@ -767,7 +767,7 @@ export class ChatBotController extends BaseController {
     const data = Object(req.body.data)
     let resultado = null
     try {
-      resultado = await this.chatAgentProcess(chatId, message, data)
+      resultado = await this.chatAgentProcess(chatId, message, data, 'user')
       resultado.nuevos.forEach(m => m.sendIt = true)
 
     } catch (e) {
