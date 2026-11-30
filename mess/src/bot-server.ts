@@ -78,6 +78,8 @@ export class BotServer {
 
   private cleanupInterval: NodeJS.Timeout | null = null;
 
+  private pendingMsgInterval: NodeJS.Timeout | null = null;
+
   constructor(provider: string) {
     this.ASSISTANT_ID = process.env.ASSISTANT_ID ?? ''
     switch (provider) {
@@ -333,6 +335,40 @@ export class BotServer {
     }
   }
 
+  private async sendPendingIaMessages() {
+    for (const [chatId, data] of Object.entries(this.iaHistorial)) {
+      if (!data?.msgs || !Array.isArray(data.msgs)) continue;
+      for (const m of data.msgs) {
+        if (m.role !== 'assistant') continue;
+        if (m.sendIt != null && m.sendIt !== false) continue;
+        try {
+          await this.adapterProvider.sendMessage(chatId, m.content, {})
+        } catch (error) {
+          console.error(`[IA][${chatId}] Error enviando mensaje pendiente:`, error?.message);
+        } finally {
+          m.sendIt = true;
+        }
+      }
+    }
+  }
+
+  private startPendingMsgInterval() {
+    const intervalMs = (Number(process.env.PENDING_MSG_INTERVAL_MS) || 5 * 1000);
+    if (this.pendingMsgInterval) {
+      clearInterval(this.pendingMsgInterval);
+    }
+    this.pendingMsgInterval = setInterval(() => {
+      void this.sendPendingIaMessages();
+    }, intervalMs);
+  }
+
+  private stopPendingMsgInterval() {
+    if (this.pendingMsgInterval) {
+      clearInterval(this.pendingMsgInterval);
+      this.pendingMsgInterval = null;
+    }
+  }
+
   public async init() {
 
     Utils.removeBotFileSessions()
@@ -390,11 +426,11 @@ export class BotServer {
             const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, 'user')
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
-            for (const m of nuevos.filter(m => m.role === 'assistant' && m.debug == false)) {
-              await this.adapterProvider.sendMessage(ctx.from, m.content, {})
-            }
-            nuevos.forEach(m => m.sendIt = true)
-            
+            //for (const m of nuevos.filter(m => m.role === 'assistant' && m.debug == false)) {
+            //  await this.adapterProvider.sendMessage(ctx.from, m.content, {})
+            //}
+            //nuevos.forEach(m => m.sendIt = true)
+
             console.log(`TEST: [IA][${ctx.from}]`, ctx)
           } catch (error) {
             console.error(`[IA][${ctx.from}] ${error?.message}`)
@@ -424,6 +460,9 @@ export class BotServer {
     }
 
     this.startCleanupInterval();
+    if (process.env.ENABLE_WHATSAPP_IA === 'true') { 
+      this.startPendingMsgInterval();
+    }
 
     if (this.adapterProvider)
       this.botHandle.httpServer(this.botPort)
