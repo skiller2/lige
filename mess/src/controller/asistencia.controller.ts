@@ -114,7 +114,7 @@ export class AsistenciaController extends BaseController {
   }
 
   // Objetivo ingresado a mano por código ClienteId/ClienteElementoDependienteId (ej. 134/2)
-  async getObjetivoPorCodigo(latitud:number, longitud:number, ClienteId: number, ClienteElementoDependienteId: number) {
+  async getObjetivoPorCodigo(latitud: number, longitud: number, ClienteId: number, ClienteElementoDependienteId: number) {
     if (!Number.isInteger(ClienteId) || ClienteId <= 0 || !Number.isInteger(ClienteElementoDependienteId) || ClienteElementoDependienteId <= 0)
       return { Error: 'CODIGO_INVALIDO', mensaje: 'No se encontró un objetivo con ese código. El código son dos números, por ejemplo 134/2.' }
 
@@ -168,7 +168,7 @@ export class AsistenciaController extends BaseController {
   }
 
   // Objetivos vigentes: cercanos a la ubicación recibida y de asistencias anteriores
-  async getObjetivosSugeridos(personalId: number, latitud:number, longitud:number) {
+  async getObjetivosSugeridos(personalId: number, latitud: number, longitud: number) {
     if (!Number.isFinite(Number(latitud)) || !Number.isFinite(Number(longitud)) || latitud == null || longitud == null)
       return { Error: 'SIN_UBICACION', mensaje: 'No se recibió la ubicación. Pedile que comparta su ubicación actual.' }
 
@@ -177,7 +177,7 @@ export class AsistenciaController extends BaseController {
       const vigentes = await this.getObjetivosVigentes(queryRunner)
       const conDistancia = vigentes.map((obj: any) => ({
         ...obj,
-        distanciaMetros:  obj.Latitud != null
+        distanciaMetros: obj.Latitud != null
           ? Math.round(distanciaEnMetros(latitud, longitud, obj.Latitud, obj.Longitud))
           : null
       }))
@@ -302,7 +302,7 @@ export class AsistenciaController extends BaseController {
   }
 
   // Graba un INGRESO o EGRESO en RegistroAsistencia; valida que no queden dos ingresos abiertos
-  async registrarAsistencia(personalId: number, VerificacionFacialResultado: any, similitud: any, latitude:number, longitude:number, Tipo: any, Observaciones?: any, horaInformada?: any,
+  async registrarAsistencia(personalId: number, VerificacionFacialResultado: any, similitud: any, latitude: number, longitude: number, Tipo: any, Observaciones?: any, horaInformada?: any,
     ClienteId?: any, ClienteElementoDependienteId?: any) {
 
     if (Tipo !== 'ING' && Tipo !== 'EGR')
@@ -375,12 +375,12 @@ export class AsistenciaController extends BaseController {
         return { Error: 'FECHA_ANTERIOR_AL_ULTIMO', mensaje: 'La fecha y hora tiene que ser posterior al último registro de asistencia.', ultimoRegistro: ultimo }
       }
 
-      const GeoReferenciacion = latitude?`${latitude},${longitude}` : ''
+      const GeoReferenciacion = latitude ? `${latitude},${longitude}` : ''
       // Todo lo recibido y lo resuelto, para auditoría
       const ObjetoCompleto = JSON.stringify({
         PersonalId: personalId, Tipo, FechaHora, horaInformada,
         ClienteId: objetivo.ClienteId, ClienteElementoDependienteId: objetivo.ClienteElementoDependienteId,
-        Objetivo: objetivo.Objetivo, latitude,longitude, distanciaMetros: objetivo.distanciaMetros,
+        Objetivo: objetivo.Objetivo, latitude, longitude, distanciaMetros: objetivo.distanciaMetros,
         distanciaMaximaMetros: objetivo.distanciaMaximaMetros, Observaciones: ObservacionesRegistro,
         VerificacionFacial, similitud: similitud ?? null, usuario, fechaRegistro: ahora
       })
@@ -421,7 +421,7 @@ export class AsistenciaController extends BaseController {
 
   // Cambia solo el objetivo del último registro de la persona, dentro del plazo de corrección.
   // Un egreso no se modifica porque tiene que ser del mismo objetivo que su ingreso.
-  async modificarObjetivoUltimoRegistro(personalId: number, clienteId: number, clienteElementoDependienteId: number , Motivo?: any) {
+  async modificarObjetivoUltimoRegistro(personalId: number, clienteId: number, clienteElementoDependienteId: number, Motivo?: any) {
     // El objetivo nuevo tiene que existir y estar vigente
     const objetivo: any = await this.getObjetivoPorCodigo(null, null, Number(clienteId), Number(clienteElementoDependienteId))
     if (objetivo.Error) return objetivo
@@ -500,12 +500,12 @@ export class AsistenciaController extends BaseController {
 
   // Anula (FechaAnulado) un registro de la persona, sin borrarlo
   // Solo el último registro: así nunca queda un egreso sin su ingreso
-  async anularRegistroAsistencia(personalId: number , RegistroAsistenciaCodigo: number, Motivo?: string) {
+  async anularRegistroAsistencia(personalId: number, RegistroAsistenciaCodigo: number, Motivo?: string) {
 
     if (!Number.isInteger(RegistroAsistenciaCodigo) || RegistroAsistenciaCodigo <= 0)
       return { Error: 'CODIGO_INVALIDO', mensaje: 'Falta el código del registro a anular.' }
 
-   
+
     const ahora = new Date()
     const usuario = BaseController.getUser(null)
     const ip = '::1'
@@ -587,12 +587,12 @@ export class AsistenciaController extends BaseController {
   }
 
   // Resultado de la verificación facial e intentos restantes
-  async getResultadoVerificacion(personalId: number, verificacion:any) {
+  async getResultadoVerificacion(personalId: number, verificacion: any) {
     if (!verificacion)
       return { estado: 'SIN_LINK', intentosRestantes: null, ubicacionRecibida: false }
     const queryRunner = await dbServer.connection()
     let estado = verificacion.resultado
-    let intentosRestantes=0
+    let intentosRestantes = 0
     try {
       const { intentosVerificacionFacial } = await this.getParametrosAsistencia(queryRunner)
       intentosRestantes = Math.max(intentosVerificacionFacial - verificacion.intentos, 0)
@@ -656,7 +656,8 @@ export class AsistenciaController extends BaseController {
 
       if (resultado !== 'PENDIENTE') {
         verificacion.resultado = resultado
-        this.avisarVerificacionTerminada(chatId, verificacion.ubicacion)
+        const data = { location: { latitude: verificacion.ubicacion.latitud, longitude: verificacion.ubicacion.longitud }, timestamp: new Date(verificacion.ubicacion.fecha).getTime() } : {}
+        await chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, 'Interno')
       }
 
       this.jsonRes({ resultado, intentosRestantes }, res)
@@ -696,18 +697,6 @@ export class AsistenciaController extends BaseController {
     if (verificacion.resultado)
       throw new ClientException('La verificación facial ya terminó, vuelva al chat')
     return { chatId, verificacion }
-  }
-
-  // Dispara el agente para el chat con un mensaje interno, sin esperar a que escriba el vigilador.
-  // Las respuestas quedan sin enviar para que las levante la consulta de mensajes del chat (GET chatagent).
-  // La ubicación tomada por el enlace viaja en el msg, con el mismo formato que la compartida por WhatsApp.
-  private avisarVerificacionTerminada(chatId: string, ubicacion: any) {
-    const data = ubicacion
-      ? { location: { coords: { latitude: ubicacion.latitud, longitude: ubicacion.longitud }, timestamp: new Date(ubicacion.fecha).getTime() } }
-      : {}
-    chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, 'Interno')
-      .then(({ nuevos }) => nuevos.forEach((m: any) => { m.sendIt = false }))
-      .catch((error: any) => console.error(`[IA][${chatId}] Aviso de verificación facial falló: ${error?.message}`))
   }
 
 }
