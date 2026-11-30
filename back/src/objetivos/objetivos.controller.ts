@@ -1292,18 +1292,6 @@ outer APPLY (SELECT
                 //SI EL ELEMENTO DEPENDIENTE ES DIFERENTE NULL SOLO ACTUALIZA TABLAS DE ELEMENTO DEPENDIENTE
                 if (Obj.DireccionModificada) {
 
-                    // await this.addElementoDependienteDomicilio(
-                    //     queryRunner
-                    //     , Obj.ClienteId
-                    //     , Obj.ClienteElementoDependienteId
-                    //     , Obj.DomicilioDomLugar
-                    //     , Obj.DomicilioDomCalle
-                    //     , Obj.DomicilioDomNro
-                    //     , Obj.DomicilioCodigoPostal
-                    //     , Obj.DomicilioProvinciaId
-                    //     , Obj.DomicilioLocalidadId
-                    //     , Obj.DomicilioBarrioId
-                    // )
                     await this.newAddElementoDependienteDomicilio(queryRunner, Obj.ClienteId, Obj.ClienteElementoDependienteId, Obj.Domicilio, Obj.DomicilioDomLugar)
 
                 }
@@ -1916,8 +1904,6 @@ outer APPLY (SELECT
             await this.updateCliente(queryRunner, Number(Obj.ClienteId), ClienteElementoDependienteUltNro)
 
             //Domicilio
-            // await this.addElementoDependienteDomicilio(queryRunner, Obj.ClienteId, ClienteElementoDependienteUltNro, Obj.DomicilioDomLugar, Obj.DomicilioDomCalle, Obj.DomicilioDomNro,
-            //     Obj.DomicilioCodigoPostal, Obj.DomicilioProvinciaId, Obj.DomicilioLocalidadId, Obj.DomicilioBarrioId)
             await this.newAddElementoDependienteDomicilio(queryRunner, Obj.ClienteId, ClienteElementoDependienteUltNro, Obj.Domicilio, Obj.DomicilioDomLugar)
 
             //await this.ClienteElementoDependienteContrato(queryRunner,Number(Obj.ClienteId),ClienteElementoDependienteUltNro,Obj.ContratoFechaDesde,Obj.ContratoFechaHasta)
@@ -1995,33 +1981,33 @@ outer APPLY (SELECT
             ])
     }
 
-    async addElementoDependienteDomicilio(queryRunner: any, ClienteId: any, ClienteElementoDependienteId: any, DomicilioDomLugar: any, DomicilioDomCalle: any,
-        DomicilioDomNro: any, DomicilioCodigoPostal: any, DomicilioProvinciaId: any, DomicilioLocalidadId: any, DomicilioBarrioId: any) {
-        const DomicilioPaisId:number = 1 //Argentina
+    // async addElementoDependienteDomicilio(queryRunner: any, ClienteId: any, ClienteElementoDependienteId: any, DomicilioDomLugar: any, DomicilioDomCalle: any,
+    //     DomicilioDomNro: any, DomicilioCodigoPostal: any, DomicilioProvinciaId: any, DomicilioLocalidadId: any, DomicilioBarrioId: any) {
+    //     const DomicilioPaisId:number = 1 //Argentina
 
-        await queryRunner.query(`UPDATE NexoDomicilio SET NexoDomicilioActual = 0 WHERE ClienteElementoDependienteId = @0 AND ClienteId = @1 `, [ClienteElementoDependienteId, ClienteId])
+    //     await queryRunner.query(`UPDATE NexoDomicilio SET NexoDomicilioActual = 0 WHERE ClienteElementoDependienteId = @0 AND ClienteId = @1 `, [ClienteElementoDependienteId, ClienteId])
 
-        const domicilioBarrioIdValue = DomicilioBarrioId ? DomicilioBarrioId : null
-        await queryRunner.query(
-            `INSERT INTO Domicilio (
-                DomicilioDomLugar, DomicilioDomCalle, DomicilioDomNro, DomicilioCodigoPostal, 
-                DomicilioPaisId, DomicilioProvinciaId, DomicilioLocalidadId, DomicilioBarrioId) 
-            VALUES (@0,@1,@2,@3,@4,@5,@6,@7)`, 
-            [ DomicilioDomLugar, DomicilioDomCalle, DomicilioDomNro,
-            DomicilioCodigoPostal, DomicilioPaisId, DomicilioProvinciaId, DomicilioLocalidadId,
-            domicilioBarrioIdValue]
-        )
-        const resDomicilio = await queryRunner.query(`SELECT IDENT_CURRENT('Domicilio')`)
-        const DomicilioId = resDomicilio[0]['']
+    //     const domicilioBarrioIdValue = DomicilioBarrioId ? DomicilioBarrioId : null
+    //     await queryRunner.query(
+    //         `INSERT INTO Domicilio (
+    //             DomicilioDomLugar, DomicilioDomCalle, DomicilioDomNro, DomicilioCodigoPostal, 
+    //             DomicilioPaisId, DomicilioProvinciaId, DomicilioLocalidadId, DomicilioBarrioId) 
+    //         VALUES (@0,@1,@2,@3,@4,@5,@6,@7)`, 
+    //         [ DomicilioDomLugar, DomicilioDomCalle, DomicilioDomNro,
+    //         DomicilioCodigoPostal, DomicilioPaisId, DomicilioProvinciaId, DomicilioLocalidadId,
+    //         domicilioBarrioIdValue]
+    //     )
+    //     const resDomicilio = await queryRunner.query(`SELECT IDENT_CURRENT('Domicilio')`)
+    //     const DomicilioId = resDomicilio[0]['']
 
-        await queryRunner.query(
-            `INSERT INTO NexoDomicilio (
-                DomicilioId, NexoDomicilioActual, NexoDomicilioComercial, NexoDomicilioOperativo, NexoDomicilioConstituido, NexoDomicilioLegal, ClienteId, ClienteElementoDependienteId
-            ) 
-            VALUES ( @0,@1,@2,@3,@4,@5,@6,@7)`, 
-            [ DomicilioId, 1, 0, 1, 0, 0, ClienteId, ClienteElementoDependienteId]
-        )
-    }
+    //     await queryRunner.query(
+    //         `INSERT INTO NexoDomicilio (
+    //             DomicilioId, NexoDomicilioActual, NexoDomicilioComercial, NexoDomicilioOperativo, NexoDomicilioConstituido, NexoDomicilioLegal, ClienteId, ClienteElementoDependienteId
+    //         ) 
+    //         VALUES ( @0,@1,@2,@3,@4,@5,@6,@7)`, 
+    //         [ DomicilioId, 1, 0, 1, 0, 0, ClienteId, ClienteElementoDependienteId]
+    //     )
+    // }
     //Esta funcion esta preparada para cuando se habilite search-addr
     async newAddElementoDependienteDomicilio(queryRunner: any, ClienteId: number, ClienteElementoDependienteId: number, Domicilio:any, DomicilioDomLugar: string) {
 

@@ -629,15 +629,15 @@ ${orderBy}`, [fechaActual])
             //validaciones
             await this.FormValidations(ObjCliente, queryRunner)
             //validacion de barrio
-            if (ObjCliente.DomicilioProvinciaId && ObjCliente.DomicilioLocalidadId && !ObjCliente.DomicilioBarrioId) {
+            // if (ObjCliente.DomicilioProvinciaId && ObjCliente.DomicilioLocalidadId && !ObjCliente.DomicilioBarrioId) {
 
-                let queryBarrio = await queryRunner.query(`SELECT BarrioId,ProvinciaId,LocalidadId,BarrioDescripcion FROM Barrio WHERE PaisId = 1 AND ProvinciaId = @0 AND LocalidadId = @1`,
-                    [ObjCliente.DomicilioProvinciaId, ObjCliente.DomicilioLocalidadId])
+            //     let queryBarrio = await queryRunner.query(`SELECT BarrioId,ProvinciaId,LocalidadId,BarrioDescripcion FROM Barrio WHERE PaisId = 1 AND ProvinciaId = @0 AND LocalidadId = @1`,
+            //         [ObjCliente.DomicilioProvinciaId, ObjCliente.DomicilioLocalidadId])
 
-                if (queryBarrio && queryBarrio.length > 0)
-                    throw new ClientException(`Debe completar el campo barrio.`)
+            //     if (queryBarrio && queryBarrio.length > 0)
+            //         throw new ClientException(`Debe completar el campo barrio.`)
 
-            }
+            // }
 
             const ClienteFechaAlta = new Date(ObjCliente.ClienteFechaAlta)
             ClienteFechaAlta.setHours(0, 0, 0, 0)
@@ -653,7 +653,6 @@ ${orderBy}`, [fechaActual])
             ObjCliente.ClienteFacturacionId = ClienteFacturacionId
 
 
-            // ObjClienteNew.infoDomicilio = await this.ClienteDomicilioUpdate(queryRunner, ObjCliente.infoDomicilio, ClienteId)
             ObjClienteNew.infoDomicilio = await this.newClienteDomicilioUpdate(queryRunner, ObjCliente.infoDomicilio, ClienteId)
 
             ObjClienteNew.infoClienteContacto = await this.ClienteContactoUpdate(queryRunner, ObjCliente.infoClienteContacto, ClienteId)
@@ -677,49 +676,49 @@ ${orderBy}`, [fechaActual])
         }
     }
 
-    async ClienteDomicilioUpdate(queryRunner: any, domicilios: any, ClienteId: number) {
-        const DomicilioIds = domicilios.map((row: { DomicilioId: any; }) => row.DomicilioId).filter((id) => id !== null && id !== undefined);
+    // async ClienteDomicilioUpdate(queryRunner: any, domicilios: any, ClienteId: number) {
+    //     const DomicilioIds = domicilios.map((row: { DomicilioId: any; }) => row.DomicilioId).filter((id) => id !== null && id !== undefined);
 
-        if (DomicilioIds.length > 0) {
-            await queryRunner.query(`DELETE FROM NexoDomicilio WHERE ClienteId = @0 AND DomicilioId NOT IN (${DomicilioIds.join(',')}) AND ClienteElementoDependienteId IS NULL`, [ClienteId])
-            await queryRunner.query(`DELETE dom FROM Domicilio dom  JOIN NexoDomicilio nex ON nex.DomicilioId=dom.DomicilioId AND nex.ClienteId=@0 WHERE nex.ClienteElementoDependienteId IS NULL and dom.DomicilioId NOT IN(${DomicilioIds.join(',')})`, [ClienteId])
-        }
+    //     if (DomicilioIds.length > 0) {
+    //         await queryRunner.query(`DELETE FROM NexoDomicilio WHERE ClienteId = @0 AND DomicilioId NOT IN (${DomicilioIds.join(',')}) AND ClienteElementoDependienteId IS NULL`, [ClienteId])
+    //         await queryRunner.query(`DELETE dom FROM Domicilio dom  JOIN NexoDomicilio nex ON nex.DomicilioId=dom.DomicilioId AND nex.ClienteId=@0 WHERE nex.ClienteElementoDependienteId IS NULL and dom.DomicilioId NOT IN(${DomicilioIds.join(',')})`, [ClienteId])
+    //     }
 
-        for (const [idx, domicilio] of domicilios.entries()) {
-            if (domicilio.DomicilioId) {
-                await queryRunner.query(`UPDATE Domicilio
-                    SET DomicilioDomCalle = @2,DomicilioDomNro = @3, DomicilioCodigoPostal = @4, 
-                    DomicilioProvinciaId = @5,DomicilioLocalidadId = @6,DomicilioBarrioId = @7,DomicilioDomLugar=@8
-                    WHERE DomicilioId = @0`, [
-                    domicilio.DomicilioId, null, domicilio.DomicilioDomCalle, domicilio.DomicilioDomNro, domicilio.DomicilioCodigoPostal,
-                    domicilio.DomicilioProvinciaId, domicilio.DomicilioLocalidadId, domicilio.DomicilioBarrioId, domicilio.DomicilioDomLugar])
-            } else {
+    //     for (const [idx, domicilio] of domicilios.entries()) {
+    //         if (domicilio.DomicilioId) {
+    //             await queryRunner.query(`UPDATE Domicilio
+    //                 SET DomicilioDomCalle = @2,DomicilioDomNro = @3, DomicilioCodigoPostal = @4, 
+    //                 DomicilioProvinciaId = @5,DomicilioLocalidadId = @6,DomicilioBarrioId = @7,DomicilioDomLugar=@8
+    //                 WHERE DomicilioId = @0`, [
+    //                 domicilio.DomicilioId, null, domicilio.DomicilioDomCalle, domicilio.DomicilioDomNro, domicilio.DomicilioCodigoPostal,
+    //                 domicilio.DomicilioProvinciaId, domicilio.DomicilioLocalidadId, domicilio.DomicilioBarrioId, domicilio.DomicilioDomLugar])
+    //         } else {
 
-                //Agregar nexo tambien
-                await queryRunner.query(`INSERT INTO Domicilio (
-                    DomicilioDomLugar, DomicilioDomCalle, DomicilioDomNro, DomicilioCodigoPostal, 
-                    DomicilioPaisId, DomicilioProvinciaId, DomicilioLocalidadId, DomicilioBarrioId) 
-                    VALUES ( @0,@1,@2,@3,@4,@5,@6,@7)`, [
-                    domicilio.DomicilioDomLugar, domicilio.DomicilioDomCalle, domicilio.DomicilioDomNro,
-                    domicilio.DomicilioCodigoPostal, 1, domicilio.DomicilioProvinciaId, domicilio.DomicilioLocalidadId,
-                    domicilio.DomicilioBarrioId
-                ])
-                const resDomicilio = await queryRunner.query(`SELECT IDENT_CURRENT('Domicilio')`)
-                domicilios[idx].DomicilioId = resDomicilio[0]['']
+    //             //Agregar nexo tambien
+    //             await queryRunner.query(`INSERT INTO Domicilio (
+    //                 DomicilioDomLugar, DomicilioDomCalle, DomicilioDomNro, DomicilioCodigoPostal, 
+    //                 DomicilioPaisId, DomicilioProvinciaId, DomicilioLocalidadId, DomicilioBarrioId) 
+    //                 VALUES ( @0,@1,@2,@3,@4,@5,@6,@7)`, [
+    //                 domicilio.DomicilioDomLugar, domicilio.DomicilioDomCalle, domicilio.DomicilioDomNro,
+    //                 domicilio.DomicilioCodigoPostal, 1, domicilio.DomicilioProvinciaId, domicilio.DomicilioLocalidadId,
+    //                 domicilio.DomicilioBarrioId
+    //             ])
+    //             const resDomicilio = await queryRunner.query(`SELECT IDENT_CURRENT('Domicilio')`)
+    //             domicilios[idx].DomicilioId = resDomicilio[0]['']
 
-                await queryRunner.query(`INSERT INTO NexoDomicilio (
-                    DomicilioId, NexoDomicilioActual, NexoDomicilioComercial, NexoDomicilioOperativo, NexoDomicilioConstituido, NexoDomicilioLegal, ClienteId
-                    ) 
-                    VALUES ( @0,@1,@2,@3,@4,@5,@6)`, [
-                    domicilios[idx].DomicilioId, 1, 1, 1, 1, 1, ClienteId
-                ])
+    //             await queryRunner.query(`INSERT INTO NexoDomicilio (
+    //                 DomicilioId, NexoDomicilioActual, NexoDomicilioComercial, NexoDomicilioOperativo, NexoDomicilioConstituido, NexoDomicilioLegal, ClienteId
+    //                 ) 
+    //                 VALUES ( @0,@1,@2,@3,@4,@5,@6)`, [
+    //                 domicilios[idx].DomicilioId, 1, 1, 1, 1, 1, ClienteId
+    //             ])
 
 
 
-            }
-        }
-        return domicilios
-    }
+    //         }
+    //     }
+    //     return domicilios
+    // }
     //Esta funcion esta preparada para cuando se habilite el search-addr
     async newClienteDomicilioUpdate(queryRunner: any, domicilios: any[], ClienteId: number) {
         const DomicilioIds = domicilios.map((row: { DomicilioId: any; }) => row.DomicilioId).filter((id) => id !== null && id !== undefined);
@@ -994,7 +993,7 @@ ${orderBy}`, [fechaActual])
     async addCliente(req: any, res: Response, next: NextFunction) {
         const queryRunner = await getConnection(res.locals.userName);
         const ObjCliente = { ...req.body };
-        let ObjClienteNew = { ClienteId: 0, infoDomicilio: {}, infoClienteContacto: {}, ClienteFacturacionId: 0 }
+        
         try {
             await this.FormValidations(ObjCliente, queryRunner)
             await queryRunner.startTransaction()
@@ -1027,15 +1026,11 @@ ${orderBy}`, [fechaActual])
 
             const ClienteId = await this.insertCliente(queryRunner, ObjCliente.ClienteNombreFantasia, ObjCliente.ClienteDenominacion, ClienteFechaAlta, ClienteAdministradorId, ObjCliente.ClienteTerminoPago, ObjCliente.PermiteDescargaRecibos)
 
-            ObjClienteNew.ClienteId = ClienteId
-            ObjClienteNew.ClienteFacturacionId = ClienteFacturacionId
-
             await this.insertClienteFacturacion(queryRunner, ClienteId, ClienteFacturacionId, ObjCliente.ClienteFacturacionCUIT, ObjCliente.CondicionAnteIVAId)
 
-            // ObjClienteNew.infoDomicilio = await this.ClienteDomicilioUpdate(queryRunner, ObjCliente.infoDomicilio, ClienteId)
-            ObjClienteNew.infoDomicilio = await this.newClienteDomicilioUpdate(queryRunner, ObjCliente.infoDomicilio, ClienteId) 
+            await this.newClienteDomicilioUpdate(queryRunner, ObjCliente.infoDomicilio, ClienteId) 
 
-            ObjClienteNew.infoClienteContacto = await this.ClienteContactoUpdate(queryRunner, ObjCliente.infoClienteContacto, ClienteId)
+            await this.ClienteContactoUpdate(queryRunner, ObjCliente.infoClienteContacto, ClienteId)
             if (ClienteAdministradorId != null) {
                 await this.insertClienteAdministrador(queryRunner, ClienteId, ClienteAdministradorId, ObjCliente.ClienteFechaAlta, ObjCliente.AdministradorId)
             }

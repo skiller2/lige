@@ -176,6 +176,10 @@ export class ClientesFormComponent {
         { message: 'Tipo Telefono es requerido', when: (ctx) => !!(
           ctx.valueOf(contactoPath.telefono)
         ), });
+      required(contactoPath.telefono, 
+        { message: 'Telefono es requerido', when: (ctx) => !!(
+          ctx.valueOf(contactoPath.TipoTelefonoId)
+        ), });
     });
   })
 
@@ -299,7 +303,7 @@ export class ClientesFormComponent {
           await this.router.navigate(['/ges/clientes/editar'])
         }
       } catch (e:any) {
-        console.log('fieldErrors: ', e.error?.data?.fieldErrors);
+        // console.log('fieldErrors: ', e.error?.data?.fieldErrors);
         
         return this.apiService.formBackendErrors(form, e.error?.data?.fieldErrors);
       } finally {
@@ -322,6 +326,11 @@ export class ClientesFormComponent {
 
   removeDomicilio(index: number, e: MouseEvent): void {
     e.preventDefault();
+
+    if (this.cliente().infoDomicilio[index].DomicilioId) {
+      this.formCliente().markAsDirty()
+    }
+
     this.cliente.update(m => ({
       ...m,
       infoDomicilio: m.infoDomicilio.filter((_, i) => i !== index),
@@ -330,6 +339,7 @@ export class ClientesFormComponent {
     if (this.cliente().infoDomicilio.length == 0) {
       this.addDomicilio(undefined)
     }
+
   }
 
   addClienteContacto(e?: MouseEvent): void {
@@ -346,6 +356,11 @@ export class ClientesFormComponent {
 
   removeClienteContacto(index: number, e: MouseEvent): void {
     e.preventDefault();
+
+    if (this.cliente().infoClienteContacto[index].ContactoId) {
+      this.formCliente().markAsDirty()
+    }
+
     this.cliente.update(m => ({
       ...m,
       infoClienteContacto: m.infoClienteContacto.filter((_, i) => i !== index),

@@ -76,12 +76,12 @@
       @if (!formCliente().disabled()) {
       <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="2">
         <div class="button-group" style="width: 100%">
-          <button nz-button nzType="primary" class="add-button" (click)="addDomicilio($event)" nz-tooltip
+          <button nz-button nzType="primary" type="button" class="add-button" (click)="addDomicilio($event)" nz-tooltip
             nzTooltipTitle="{{ 'app.icon.add' | i18n }}">
             <span nz-icon nzType="plus"></span>
           </button>
           @if (formCliente.infoDomicilio.length >= 2 ) {
-          <button nz-button nzType="default" (click)="removeDomicilio(i, $event)" nz-tooltip
+          <button nz-button nzType="default" type="button" (click)="removeDomicilio(i, $event)" nz-tooltip
             nzTooltipTitle="{{ 'app.icon.delete' | i18n }}">
             <span nz-icon nzType="delete" nzTheme="outline"></span>
           </button>
@@ -179,13 +179,13 @@
       <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="2" class="button-group-direction">
         <div class="button-group" style="width: 100%">
           @if (formCliente.infoClienteContacto.length == i+1) {
-          <button nz-button nzType="primary" class="add-button" nzType="primary" class="add-button"
+          <button nz-button nzType="primary" class="add-button" type="button" class="add-button"
             (click)="addClienteContacto($event)" nz-tooltip nzTooltipTitle="{{ 'app.icon.add' | i18n }}">
             <span nz-icon nzType="plus"></span>
           </button>
           }
           @if (formCliente.infoClienteContacto.length >= 2) {
-          <button nz-button nzType="default" (click)="removeClienteContacto(i, $event)" nz-tooltip
+          <button nz-button nzType="default" type="button" (click)="removeClienteContacto(i, $event)" nz-tooltip
             nzTooltipTitle="{{ 'app.icon.delete' | i18n }}">
             <span nz-icon nzType="delete" nzTheme="outline"></span>
           </button>
@@ -247,19 +247,19 @@
   @if (!formCliente().disabled()) {
   <nz-form-item>
     <nz-form-control style="display: flex; justify-content: center; align-items: center;">
-      <button nzType="primary" nz-button (click)="save()" [nzLoading]="isLoading()" 
+      <button nzType="primary" nz-button type="submit" [nzLoading]="isLoading()" 
         [disabled]="formCliente().submitting() || formCliente().dirty()==false || formCliente().valid()==false">
         {{ 'app.btn.save' | i18n }}
       </button>
       @if (ClienteId()) {
-      <button nzType="primary" nz-button nzDanger nz-popconfirm
+      <button nzType="primary" nz-button nzDanger nz-popconfirm type="button"
         nzPopconfirmTitle="Esta seguro que quiere eliminar este Cliente?" (nzOnConfirm)="deleteCliente()"
         nzPopconfirmPlacement="top" [nzLoading]="isLoading()" [disabled]="isLoading()">
         {{ 'app.btn.delete' | i18n }}
       </button>
       }
       @if (!ClienteId()) {
-        <button [disabled]="!cliente().id" nzType="primary" nz-button (click)="resetForm()">
+        <button nzType="primary" nz-button type="button" (click)="resetForm()" [disabled]="!cliente().id">
           {{ 'app.btn.clear.form' | i18n }}
         </button>
       }
