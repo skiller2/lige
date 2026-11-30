@@ -2,59 +2,62 @@
   [nzTitle]="tituloDrawer()" (nzOnClose)="visible.set(false)">
   <ng-container *nzDrawerContent>
     <!-- @if (cambios()|async) {} -->
-    <form [formGroup]="formCli">
+    <form (ngSubmit)="save()">
+    <fieldset [disabled]=formEstudio().disabled()>
+
       <nz-form-item [hidden]="true">
         <nz-form-label [nzSpan]="5">Personal Estudio Id</nz-form-label>
         <nz-form-control [nzSpan]="18">
           <nz-input-group>
-            <input nz-input formControlName="PersonalEstudioId" ngModel />
-          </nz-input-group>
-        </nz-form-control>
-      </nz-form-item>
-      <nz-form-item [hidden]="true">
-        <nz-form-label [nzSpan]="5">PersonalEstudioPagina1Id</nz-form-label>
-        <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <input nz-input formControlName="PersonalEstudioPagina1Id" ngModel />
-          </nz-input-group>
-        </nz-form-control>
-      </nz-form-item>
-      <nz-form-item>
-        <nz-form-label [nzSpan]="5">Persona</nz-form-label>
-        <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <app-personal-search formControlName="PersonalId"  [anio]="anio()" [mes]="mes()"></app-personal-search>
+            <input nz-input [formField]="formEstudio.PersonalEstudioId" ngModel />
           </nz-input-group>
         </nz-form-control>
       </nz-form-item>
 
+      <nz-form-item [hidden]="true">
+        <nz-form-label [nzSpan]="5">PersonalEstudioPagina1Id</nz-form-label>
+        <nz-form-control [nzSpan]="18">
+          <nz-input-group>
+            <input nz-input [formField]="formEstudio.PersonalEstudioPagina1Id" ngModel />
+          </nz-input-group>
+        </nz-form-control>
+      </nz-form-item>
+
+      <nz-form-item>
+        <nz-form-label [nzSpan]="5" nzRequired >Persona</nz-form-label>
+        <nz-form-control [nzSpan]="18" nzHasFeedback sfErrorTip >
+          <!-- <nz-input-group> -->
+            <app-personal-search [formField]="formEstudio.PersonalId" [anio]="anio()" [mes]="mes()"></app-personal-search>
+          <!-- </nz-input-group> -->
+        </nz-form-control>
+      </nz-form-item>
+
       <nz-form-item class="marginElement">
-        <nz-form-label [nzSpan]="5">Nivel de Estudio</nz-form-label>
-        <nz-form-control >
-          <nz-select  formControlName="TipoEstudioId" nzPlaceHolder="Nivel de Estudio" nzAllowClear  [nzDropdownMatchSelectWidth]="false" style="width: 100%;max-width: 450px;" nzShowSearch>
-            @for (option of $optionsNivelEstudio | async ; track option.TipoEstudioId) {
+        <nz-form-label [nzSpan]="5" nzRequired >Nivel de Estudio</nz-form-label>
+        <nz-form-control nzHasFeedback sfErrorTip >
+          <nz-select  [formField]="formEstudio.TipoEstudioId" nzPlaceHolder="Nivel de Estudio" nzAllowClear [nzDropdownMatchSelectWidth]="false" style="width: 100%;max-width: 450px;" nzShowSearch>
+            @for (option of optionsNivelEstudio() ; track option.TipoEstudioId) {
               <nz-option [nzValue]="option.TipoEstudioId" [nzLabel]="option.TipoEstudioDescripcion" ></nz-option>
             }
           </nz-select>
         </nz-form-control>
       </nz-form-item>
 
-      @if( this.formCli.value.TipoEstudioId != 8){
+      @if( estudio().TipoEstudioId != 8){
         <nz-form-item>
-          <nz-form-label [nzSpan]="5">Título del Certificado</nz-form-label>
-          <nz-form-control>
-            <input nz-input formControlName="PersonalEstudioTitulo" type="string" />
+          <nz-form-label [nzSpan]="5" nzRequired >Título del Certificado</nz-form-label>
+          <nz-form-control [nzSpan]="18" nzHasFeedback sfErrorTip >
+            <input nz-input [formField]="formEstudio.PersonalEstudioTitulo" type="string" />
           </nz-form-control>
         </nz-form-item>
-      }
-      @else {
+      } @else {
       <nz-form-item>
-        <nz-form-label [nzSpan]="5">Curso</nz-form-label>
-        <nz-form-control>
-          <!-- <app-curso-search formControlName="CursoHabilitacionId" ></app-curso-search>   -->
+        <nz-form-label [nzSpan]="5" nzRequired >Curso</nz-form-label>
+        <nz-form-control nzHasFeedback sfErrorTip >
+          <!-- <app-curso-search [formField]="formEstudio.CursoHabilitacionId" ></app-curso-search>   -->
 
-          <nz-select  formControlName="CursoHabilitacionId" nzPlaceHolder="Curso" nzAllowClear  [nzDropdownMatchSelectWidth]="false" style="width: 100%;max-width: 450px;" nzShowSearch>
-            @for (option of $optionsCurso | async ; track option.CursoHabilitacionId) {
+          <nz-select [formField]="formEstudio.CursoHabilitacionId" nzPlaceHolder="Curso" nzAllowClear  [nzDropdownMatchSelectWidth]="false" style="width: 100%;max-width: 450px;" nzShowSearch>
+            @for (option of optionsCurso() ; track option.CursoHabilitacionId) {
               <nz-option [nzValue]="option.CursoHabilitacionId" [nzLabel]="option.CursoHabilitacionDesCod" ></nz-option>
             }
           </nz-select>
@@ -63,22 +66,24 @@
     }
 
     <nz-form-item>
-      <nz-form-label [nzSpan]="5">Fecha Otorgado</nz-form-label>
-      <nz-form-control>
-        <nz-date-picker formControlName="PersonalEstudioOtorgado" nzFormat="dd/MM/yyyy"></nz-date-picker>
+      <nz-form-label [nzSpan]="5" nzRequired >Fecha Otorgado</nz-form-label>
+      <nz-form-control nzHasFeedback sfErrorTip>
+        <nz-date-picker [formField]="formEstudio.PersonalEstudioOtorgado" nzFormat="dd/MM/yyyy"></nz-date-picker>
       </nz-form-control>
     </nz-form-item>
 
-    <nz-form-control  [nzSpan]="15" [nzOffset]="5">
+    <nz-form-control  [nzSpan]="15" [nzOffset]="5" nzHasFeedback sfErrorTip>
 
-      <app-file-upload  formControlName="files" [idForSearh]="formCli.value.PersonalEstudioPagina1Id ?? 0"  [cantMaxFiles]="1"
+      <app-file-upload [formField]="formEstudio.files" [idForSearh]="estudio().PersonalEstudioPagina1Id"  [cantMaxFiles]="1"
       [textForSearch]="'EST'" [columnForSearch]="'DocumentoId'" [tableForSearch]="'Documento'" [showTipoDocs]="false" ></app-file-upload>
 
     </nz-form-control>
 
-    @if(this.formCli.enabled) {
+  </fieldset>
+
+    @if(!formEstudio().disabled()) {
       <nz-form-item class="btnCenter">
-        <button nz-button nzType="primary" [disabled]="!formCli.dirty" (click)="save()" [nzLoading]="isSaving()"> {{ 'app.btn.save' | i18n }}</button>
+        <button nz-button nzType="primary" type="submit" [disabled]="formEstudio().submitting() || formEstudio().dirty()==false || formEstudio().valid()==false" [nzLoading]="isSaving()"> {{ 'app.btn.save' | i18n }}</button>
 
         @if (this.PersonalIdForEdit() > 0) {
 
@@ -89,6 +94,7 @@
             nzPopconfirmPlacement="top"
             nz-button
             nzType="primary"
+            type="button"
           nzDanger>Eliminar</button>
         }
       </nz-form-item>
@@ -97,6 +103,6 @@
   </form>
 
 
-  <!-- <p>Debug Valores: {{formCli.value | json }}</p>  -->
+  <!-- <p>Debug Valores: {{estudio() | json }}</p>  -->
 </ng-container>
 </nz-drawer>

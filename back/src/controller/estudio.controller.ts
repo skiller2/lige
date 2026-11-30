@@ -339,7 +339,7 @@ export class EstudioController extends BaseController {
 
     try {
 
-      await this.validateFormObjetivos(req.body)
+      await this.validateFormEstudio(req.body)
 
       if (!PersonalEstudioTitulo && CursoHabilitacionId) {
         const CursoHabilitacionQuery = await queryRunner.query(` SELECT CursoHabilitacionDescripcion FROM CursoHabilitacion WHERE CursoHabilitacionId = @0`,[CursoHabilitacionId])
@@ -473,36 +473,41 @@ export class EstudioController extends BaseController {
 
   }
 
-  async validateFormObjetivos(params: any) {
+  async validateFormEstudio(params: any) {
+    const fieldErrors:any[] = []
 
     if (!params.PersonalId) {
-      throw new ClientException(`Debe completar el campo Persona.`)
+      fieldErrors.push({ fieldTree: `PersonalId`, kind: 'server', message: 'Persona es obligatorio.' })
     }
     if (!params.TipoEstudioId) {
-      throw new ClientException(`Debe completar el campo Nivel de Estudio.`)
+      fieldErrors.push({ fieldTree: `TipoEstudioId`, kind: 'server', message: 'Nivel de Estudio es obligatorio.' })
     }
     if (!params.PersonalEstudioOtorgado) {
-      throw new ClientException(`Debe completar el campo Fecha Otorgado.`)
+      fieldErrors.push({ fieldTree: `PersonalEstudioOtorgado`, kind: 'server', message: 'Fecha Otorgado es obligatoria.' })
     }
 
 
     if (params.TipoEstudioId == 8) {
       if (!params.CursoHabilitacionId) {
-        throw new ClientException(`Debe completar el campo Curso.`)
+        fieldErrors.push({ fieldTree: `CursoHabilitacionId`, kind: 'server', message: 'Curso es obligatorio.' })
       }
     } else {
       if (!params.PersonalEstudioTitulo) {
-        throw new ClientException(`Debe completar el campo Título del Certificado.`)
+        fieldErrors.push({ fieldTree: `PersonalEstudioTitulo`, kind: 'server', message: 'Título del Certificado es obligatorio.' })
       }
     }
 
     if(params.files.length == 0){
-      throw new ClientException(`Debe subir al menos un archivo.`)
+      fieldErrors.push({ fieldTree: `files`, kind: 'server', message: 'Debe subir al menos un archivo.' })
     }
 
     if(params.files.length > 1){
-      throw new ClientException(`Debe subir un solo archivo.`)
+      fieldErrors.push({ fieldTree: `files`, kind: 'server', message: 'Debe subir un solo archivo.' })
     }
+
+    if (fieldErrors.length > 0)
+      throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors })
+
   }
 
   async getEstudio(req: any, res: Response, next: NextFunction) {
@@ -520,8 +525,8 @@ export class EstudioController extends BaseController {
     } catch (error) {
       return next(error)
     }finally {
-            await queryRunner.release()
-        }
+      await queryRunner.release()
+    }
 
   }
 
