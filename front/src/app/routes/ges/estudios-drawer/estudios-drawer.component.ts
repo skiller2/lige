@@ -11,6 +11,21 @@ import { SearchService } from '../../../services/search.service';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { FileUploadComponent } from "../../../shared/file-upload/file-upload.component"
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { applyEach, disabled, form, FormField, readonly, required, submit } from '@angular/forms/signals';
+
+interface Estudios {
+  PersonalEstudioId: number,
+  PersonalId: number|null,
+  TipoEstudioId: number,
+  PersonalEstudioTitulo: string,
+  CursoHabilitacionId: number,
+  PersonalEstudioOtorgado: string,
+  PersonalIdForEdit: number,
+  files: any[],
+  PersonalEstudioPagina1Id: number
+  
+}
 
 @Component({
   selector: 'app-estudios-drawer',
@@ -19,6 +34,7 @@ import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
     NzAutocompleteModule,
     PersonalSearchComponent,
     CommonModule,
+    FormField,
     FileUploadComponent],
   templateUrl: './estudios-drawer.component.html',
   styleUrl: './estudios-drawer.component.less',
@@ -31,7 +47,7 @@ export class EstudiosDrawerComponent {
   disabled = input<boolean>(false)
   RefreshEstudio = model<boolean>(false)
   private apiService = inject(ApiService)
-  private notification = inject(NzNotificationService)
+  // private notification = inject(NzNotificationService)
   private searchService = inject(SearchService)
   PersonalId = input.required<number>()
   PersonalEstudioId = input.required<number>()
@@ -49,20 +65,29 @@ export class EstudiosDrawerComponent {
 
   fileUploadComponent = viewChild.required(FileUploadComponent);
   PersonalEstudioPagina1Id = signal(0)
-  $optionsNivelEstudio = this.searchService.getEstudioSearch()
-  $optionsCurso = this.searchService.getCursoSearch()
-
-  fb = inject(FormBuilder)
-  formCli = this.fb.group({
+  optionsNivelEstudio = toSignal(this.searchService.getEstudioSearch(), { initialValue: [] });
+  optionsCurso = toSignal(this.searchService.getCursoSearch(), { initialValue: [] });
+  private readonly estudioDefault = {
     PersonalEstudioId: 0,
-    PersonalId: 0,
-    TipoEstudioId: 0,
+    PersonalId: null,
+    TipoEstudioId: NaN,
     PersonalEstudioTitulo: "",
     CursoHabilitacionId: 0,
     PersonalEstudioOtorgado: "",
     PersonalIdForEdit: 0,
     files: [],
     PersonalEstudioPagina1Id: 0
+  }
+
+  readonly estudio = signal<Estudios>({...this.estudioDefault});
+  readonly formEstudio = form(this.estudio, (p) => {
+    disabled(p, () => this.disabled()),
+    required(p.PersonalId, { message: 'Persona es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    required(p.TipoEstudioId, { message: 'Nivel de Estudio es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    required(p.PersonalEstudioOtorgado, { message: 'Fecha Otorgado es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    required(p.CursoHabilitacionId, { message: 'Curso es requerido', when: (ctx) => (ctx.state.dirty() || ctx.state.touched()) && (ctx.valueOf(p.TipoEstudioId) == 8), })
+    required(p.PersonalEstudioTitulo, { message: 'Título del Certificado es requerido', when: (ctx) => (ctx.state.dirty() || ctx.state.touched()) && (ctx.valueOf(p.TipoEstudioId) != 8), })
+    required(p.files, { message: 'Archivo es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
   })
 
   effect = effect(async () => {
@@ -70,65 +95,67 @@ export class EstudiosDrawerComponent {
     this.ArchivosEstudioAdd = []
     if (visible) {
       if (this.PersonalEstudioId() > 0) {
-        let vals = await firstValueFrom(this.apiService.getEstudio(this.PersonalId(), this.PersonalEstudioId()));
-        this.PersonalIdForEdit.set(vals.PersonalId)
-        vals.personalEstudioId = vals.PersonalEstudioId
-        vals.PersonalId = vals.PersonalId
-        vals.TipoEstudioId = vals.TipoEstudioId
-        vals.PersonalEstudioTitulo = vals.PersonalEstudioTitulo
-        vals.CursoHabilitacionId = vals.PersonalEstudioCursoId
-        vals.PersonalEstudioOtorgado = vals.PersonalEstudioOtorgado
-        vals.PersonalEstudioPagina1Id = vals.PersonalEstudioPagina1Id
-
-        this.formCli.patchValue(vals)
-        this.formCli.markAsUntouched()
-        this.formCli.markAsPristine()
+        let data = await firstValueFrom(this.apiService.getEstudio(this.PersonalId(), this.PersonalEstudioId()));
+        
+        this.PersonalIdForEdit.set(data.PersonalId)
+        
+        this.estudio.update(m => ({
+          ...m,
+          ...data
+        }))
+        setTimeout(() => { this.formEstudio().reset() }, 400);
 
         if (this.disabled()) {
-          this.tituloDrawer.set(' Consultar Estudio ')
-          this.formCli.disable()
+          this.tituloDrawer.set('Consultar Estudio ')
         } else {
           this.tituloDrawer.set('Editar Estudio')
-          this.formCli.enable()
         }
       }
     } else {
-      this.formCli.reset()
-      this.formCli.enable()
       this.PersonalIdForEdit.set(0)
       this.tituloDrawer.set(' Nuevo Estudio ')
+      this.estudio.update(m => ({
+        ...m,
+        ...this.estudioDefault
+      }))
+      setTimeout(() => { this.formEstudio().reset() }, 400);
     }
   })
 
   async save() {
-    this.isSaving.set(true)
-    let vals = this.formCli.value
-    try {
-      vals.PersonalIdForEdit = this.PersonalIdForEdit()
-      const res = await firstValueFrom(this.apiService.setEstudio(vals))
-      if (res.data?.list?.PersonalId > 0) {
-        this.PersonalIdForEdit.set(res.data?.list?.PersonalId)
-        this.PersonalEstudioPagina1Id.set(res.data?.list?.PersonalEstudioPagina1Id)
-        this.formCli.patchValue({
+    await submit(this.formEstudio, async (form) => {
+      this.isSaving.set(true)
+      let value = {...form().value()};
+      try {
+        value.PersonalIdForEdit = this.PersonalIdForEdit()
+        const res = await firstValueFrom(this.apiService.setEstudio(value))
+        if (res.data?.list?.PersonalId > 0) {
+          this.PersonalIdForEdit.set(res.data?.list?.PersonalId)
+          this.PersonalEstudioPagina1Id.set(res.data?.list?.PersonalEstudioPagina1Id)
 
-          PersonalEstudioId: res.data?.list?.PersonalEstudioId,
-          PersonalEstudioPagina1Id: res.data?.list?.PersonalEstudioPagina1Id,
-        })
+          this.estudio.update(m => ({
+            ...m,
+            PersonalEstudioId: res.data?.list?.PersonalEstudioId,
+            PersonalEstudioPagina1Id: res.data?.list?.PersonalEstudioPagina1Id,
+          }));
+          setTimeout(() => { this.formEstudio().reset() }, 400);
 
-        this.tituloDrawer.set('Editar Estudio')
+          this.tituloDrawer.set('Editar Estudio')
+        }
+        this.fileUploadComponent().LoadArchivosAnteriores(this.PersonalEstudioPagina1Id())
+        this.onRefreshEstudio.emit()
+      } catch (e:any) {
+        console.log('fieldErrors: ', e.error?.data?.fieldErrors);
+        return this.apiService.formBackendErrors(form, e.error?.data?.fieldErrors);
+      } finally {
+        this.isSaving.set(false)
       }
-      this.fileUploadComponent().LoadArchivosAnteriores(this.PersonalEstudioPagina1Id())
-      this.onRefreshEstudio.emit()
-      this.formCli.markAsUntouched()
-      this.formCli.markAsPristine()
-    } catch (error) {
-      // Handle error if needed
-    }
-    this.isSaving.set(false)
+      return undefined
+    })
   }
 
   async deleteEstudio() {
-    let vals = this.formCli.value
+    let vals = this.estudio()
     //borra el estudio
     await firstValueFrom(this.apiService.deleteEstudio(vals))
 

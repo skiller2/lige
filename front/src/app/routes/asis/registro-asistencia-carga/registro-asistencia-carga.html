@@ -163,4 +163,9 @@
     }
   }
 
+  <!-- Modo verificación: sin permiso de ubicación no se toma la foto -->
+  @if (encTelNro() && estado() === 'listo' && (estadoUbicacion() === 'sinPermiso' || estadoUbicacion() === 'error')) {
+  <button nz-button nzType="default" nzShape="round" nzSize="large" nzBlock (click)="iniciarUbicacion()">Reintentar ubicación</button>
+  }
+
 </div>
