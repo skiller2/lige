@@ -29,7 +29,7 @@ import { toAsk, httpInject } from "@builderbot-plugins/openai-assistants/dist/in
 import { Ollama } from "ollama";
 import { ClientException } from "./controller/base.controller.ts";
 import { ModelArtsClient } from "./modelarts-client.ts";
-import { chatBotController, personalController } from "./controller/controller.module.ts";
+import { chatBotController } from "./controller/controller.module.ts";
 import { FileUploadController } from "./controller/file-upload.controller.ts";
 
 
@@ -349,12 +349,12 @@ export class BotServer {
 
       // Con IA no hay flows: los mensajes los atiende el listener de abajo
       const adapterFlow = process.env.ENABLE_WHATSAPP_IA === 'true' ? createFlow([]) : createFlow([
-          flowLogin, flowMenu, flowValidateCode, flowRecibo, flowMonotributo,
-          flowRemoveTel, idleFlow, flowInformacionPersonal, flowInformacionEmpresa, flowDescargaDocs,
-          flowNovedad, flowNovedadCodObjetivo, flowNovedadTipo, flowNovedadDescrip, flowNovedadHora, flowNovedadFecha, flowNovedadEnvio,
-          flowNovedadAccion, flowNovedadRouter, flowNovedadRecibirDocs, flowNovedadPendiente, flowConsNovedadPendiente, flowProactivoNovedad, flowSinRegistrar,
-          flowAdelanto, flowFormAdelanto
-        ])
+        flowLogin, flowMenu, flowValidateCode, flowRecibo, flowMonotributo,
+        flowRemoveTel, idleFlow, flowInformacionPersonal, flowInformacionEmpresa, flowDescargaDocs,
+        flowNovedad, flowNovedadCodObjetivo, flowNovedadTipo, flowNovedadDescrip, flowNovedadHora, flowNovedadFecha, flowNovedadEnvio,
+        flowNovedadAccion, flowNovedadRouter, flowNovedadRecibirDocs, flowNovedadPendiente, flowConsNovedadPendiente, flowProactivoNovedad, flowSinRegistrar,
+        flowAdelanto, flowFormAdelanto
+      ])
 
       // Siempre se crea: es lo que conecta el proveedor con WhatsApp
       this.botHandle = await createBot({
@@ -370,6 +370,7 @@ export class BotServer {
           try {
             let message = ctx.body
             let data: any = {}
+            await this.adapterProvider.typing(ctx.message_id, 3000)
 
             if (/^_event_(media|document)_/.test(ctx.body)) {
               const { mimetype, filename } = Utils.getFileData(ctx)
@@ -381,8 +382,8 @@ export class BotServer {
             if (ctx.body.startsWith('_event_location_')) {
               const latitude = ctx.latitude
               const longitude = ctx.longitude
-              
-              data = { location: { latitude, longitude, ctx} }
+
+              data = { location: { latitude, longitude, ctx } }
               message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
 
@@ -393,7 +394,7 @@ export class BotServer {
               await this.adapterProvider.sendMessage(ctx.from, m.content, {})
             }
             nuevos.forEach(m => m.sendIt = true)
-          
+            
             console.log(`TEST: [IA][${ctx.from}]`, ctx)
           } catch (error) {
             console.error(`[IA][${ctx.from}] ${error?.message}`)
