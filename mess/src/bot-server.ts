@@ -29,8 +29,11 @@ import { toAsk, httpInject } from "@builderbot-plugins/openai-assistants/dist/in
 import { Ollama } from "ollama";
 import { ClientException } from "./controller/base.controller.ts";
 import { ModelArtsClient } from "./modelarts-client.ts";
+import { chatBotController, personalController } from "./controller/controller.module.ts";
+import { FileUploadController } from "./controller/file-upload.controller.ts";
 
-export const IA_HISTORIAL_TIMEOUT_MS =(Number(process.env.IA_HISTORIAL_TIMEOUT_SECS) || 30 * 60) * 1000;
+
+export const IA_HISTORIAL_TIMEOUT_MS = (Number(process.env.IA_HISTORIAL_TIMEOUT_SECS) || 30 * 60) * 1000;
 const IA_HISTORIAL_CLEANUP_INTERVAL_MS = (Number(process.env.IA_HISTORIAL_CLEANUP_INTERVAL_SECS) || 1 * 60) * 1000;
 
 
@@ -64,17 +67,17 @@ export class BotServer {
   private tgConfig: any
   private botPort: number
   private ASSISTANT_ID: string
-  
+
   public iaPromptHash: string
-  public servicioIA: Ollama|ModelArtsClient = null
+  public servicioIA: Ollama | ModelArtsClient = null
 
   public userQueues = new Map();
   public userLocks = new Map(); // New lock mechanism
 
   public iaHistorial: Record<string, any> = {};
-  
+
   private cleanupInterval: NodeJS.Timeout | null = null;
-  
+
   constructor(provider: string) {
     this.ASSISTANT_ID = process.env.ASSISTANT_ID ?? ''
     switch (provider) {
@@ -119,14 +122,14 @@ export class BotServer {
     this.botPort = Number(process.env.BOT_PORT) || 3008
     this.providerId = provider + "_" + String(process.env.PROVIDER_ID) || ""
 
-/*
-    this.servicioIA = new Ollama({
-      host: "https://ollama.com",
-      headers: {
-        Authorization: "Bearer " + process.env.OLLAMA_API_KEY,
-      },
-    });
-*/
+    /*
+        this.servicioIA = new Ollama({
+          host: "https://ollama.com",
+          headers: {
+            Authorization: "Bearer " + process.env.OLLAMA_API_KEY,
+          },
+        });
+    */
     this.servicioIA = new ModelArtsClient({
       host: process.env.MODELARTS_HOST || "https://api-ap-southeast-1.modelarts-maas.com/openai/v1",
       apiKey: process.env.MODELARTS_API_KEY || "",
@@ -334,15 +337,6 @@ export class BotServer {
 
     Utils.removeBotFileSessions()
 
-    const adapterFlow = createFlow([
-      flowLogin, flowMenu, flowValidateCode, flowRecibo, flowMonotributo,
-      flowRemoveTel, idleFlow, flowInformacionPersonal, flowInformacionEmpresa, flowDescargaDocs,
-      flowNovedad, flowNovedadCodObjetivo, flowNovedadTipo, flowNovedadDescrip, flowNovedadHora, flowNovedadFecha, flowNovedadEnvio,
-      flowNovedadAccion, flowNovedadRouter, flowNovedadRecibirDocs, flowNovedadPendiente, flowConsNovedadPendiente, flowProactivoNovedad, flowSinRegistrar,
-      flowAdelanto, flowFormAdelanto
-    ])
-
-
     //    this.adapterProvider = await createProvider(TelegramProvider, this.tgConfig )
 
 
@@ -353,13 +347,59 @@ export class BotServer {
 
     if (this.adapterProvider) {
 
+      // Con IA no hay flows: los mensajes los atiende el listener de abajo
+      const adapterFlow = process.env.ENABLE_WHATSAPP_IA === 'true' ? createFlow([]) : createFlow([
+          flowLogin, flowMenu, flowValidateCode, flowRecibo, flowMonotributo,
+          flowRemoveTel, idleFlow, flowInformacionPersonal, flowInformacionEmpresa, flowDescargaDocs,
+          flowNovedad, flowNovedadCodObjetivo, flowNovedadTipo, flowNovedadDescrip, flowNovedadHora, flowNovedadFecha, flowNovedadEnvio,
+          flowNovedadAccion, flowNovedadRouter, flowNovedadRecibirDocs, flowNovedadPendiente, flowConsNovedadPendiente, flowProactivoNovedad, flowSinRegistrar,
+          flowAdelanto, flowFormAdelanto
+        ])
+
+      // Siempre se crea: es lo que conecta el proveedor con WhatsApp
       this.botHandle = await createBot({
         flow: adapterFlow,
         provider: this.adapterProvider,
         database: adapterDB,
-
       })
 
+      if (process.env.ENABLE_WHATSAPP_IA === 'true') {
+        this.adapterProvider.on('message', async (ctx) => {
+
+          if (ctx.type == 'dispatch' || ctx.key?.fromMe) return
+          try {
+            let message = ctx.body
+            let data: any = {}
+
+            if (/^_event_(media|document)_/.test(ctx.body)) {
+              const { mimetype, filename } = Utils.getFileData(ctx)
+              const estado = await personalController.getPersonaState(ctx.from)
+              const localPath = await this.adapterProvider.saveFile(ctx, { path: FileUploadController.getTempPath() })
+              data = { mimetype, filename, tempfilename: localPath.split('\\').pop() }
+              message = `Se recibió un archivo adjunto (${filename})`
+            }
+            if (ctx.body.startsWith('_event_location_')) {
+              const latitude = Number(ctx.latitude ?? ctx.message?.locationMessage?.degreesLatitude)
+              const longitude = Number(ctx.longitude ?? ctx.message?.locationMessage?.degreesLongitude)
+              // Mismo formato que el chat del front: la lee la tool getUbicacion
+              data = { location: { coords: { latitude, longitude }, timestamp: Date.now() } }
+              message = `Ubicación compartida: ${latitude}, ${longitude}`
+            }
+
+            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data)
+
+            // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
+            for (const m of nuevos.filter(m => m.role === 'assistant' && m.debug == false)) {
+              await this.adapterProvider.sendMessage(ctx.from, m.content, {})
+            }
+            nuevos.forEach(m => m.sendIt = true)
+          
+            console.log(ctx)
+          } catch (error) {
+            console.error(`[IA][${ctx.from}] ${error?.message}`)
+          }
+        })
+      }
 
       this.adapterProvider.on('ready', () => {
         this.statusMsg = 'ONLINE'
