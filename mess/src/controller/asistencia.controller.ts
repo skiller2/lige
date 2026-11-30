@@ -589,7 +589,7 @@ export class AsistenciaController extends BaseController {
   // Resultado de la verificación facial e intentos restantes
   async getResultadoVerificacion(personalId: number, verificacion:any) {
     if (!verificacion)
-      return { estado: 'SIN_LINK', intentosRestantes: null }
+      return { estado: 'SIN_LINK', intentosRestantes: null, ubicacionRecibida: false }
     const queryRunner = await dbServer.connection()
     let estado = verificacion.resultado
     let intentosRestantes=0
@@ -601,7 +601,8 @@ export class AsistenciaController extends BaseController {
     } finally {
       await queryRunner.release()
     }
-    return { estado, intentosRestantes }
+    // La ubicación la toma el enlace junto con la foto
+    return { estado, intentosRestantes, ubicacionRecibida: !!verificacion.ubicacion }
 
   }
 
@@ -704,7 +705,7 @@ export class AsistenciaController extends BaseController {
     const data = ubicacion
       ? { location: { coords: { latitude: ubicacion.latitud, longitude: ubicacion.longitud }, timestamp: new Date(ubicacion.fecha).getTime() } }
       : {}
-    chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data)
+    chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, true)
       .then(({ nuevos }) => nuevos.forEach((m: any) => { m.sendIt = false }))
       .catch((error: any) => console.error(`[IA][${chatId}] Aviso de verificación facial falló: ${error?.message}`))
   }

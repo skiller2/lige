@@ -486,6 +486,15 @@ export class RegistroAsistenciaCargaComponent {
     this.temporizadorDeteccion = null
     if (this.estado() !== 'listo' || !this.detector) return
 
+    // Modo verificación: sin ubicación no se toma la foto, mess la necesita para registrar
+    if (this.encTelNro() && !this.ubicacion()) {
+      this.reiniciarProgreso(this.estadoUbicacion() === 'obteniendo'
+        ? 'Obteniendo ubicación...'
+        : 'Habilite el permiso de ubicación en el navegador y presione Reintentar ubicación')
+      this.programarDeteccion()
+      return
+    }
+
     const video = this.video().nativeElement
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
       const ahora = performance.now()
