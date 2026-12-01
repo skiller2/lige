@@ -1417,6 +1417,14 @@ export class SearchService {
     );
   }
 
+  getListProductos(filters: any) {
+    const parameter = { options: filters }
+    return this.http.post<ResponseJSON<any>>('/api/productos/list-productos', parameter).pipe(
+      map((res: { data: any; }) => res.data),
+      catchError(() => of({ total: 0, list: [] }))
+    );
+  }
+
   getListGrupoActividadResponsables(filters: any) {
     const parameter = filters
     return this.http.post<ResponseJSON<any>>('/api/grupo-actividad/listResponsables', parameter).pipe(

@@ -1065,6 +1065,18 @@ export class ApiService {
 
   }
 
+  onchangecellProducto(params: any) {
+    return this.http.post<ResponseJSON<any>>('/api/productos/changecell-producto', params).pipe(
+      tap((res: ResponseJSON<any>) => this.response(res))
+    )
+  }
+
+  deleteProducto(ProductoCodigo: any) {
+    return this.http.delete<ResponseJSON<any>>(`/api/productos/delete-producto/${ProductoCodigo}`).pipe(
+      tap((res: ResponseJSON<any>) => this.response(res))
+    )
+  }
+
   getImportacionesPreciosProductosAnteriores(anio: number, mes: number) {
     return this.http.get(`/api/productos/importaciones_anteriores/${anio}/${mes}`).pipe(
       map((res: any) => res.data.list),

@@ -31,3 +31,19 @@ preciosProductosRouter.get("/importaciones_anteriores/:anio/:mes", [authMiddlewa
 preciosProductosRouter.post("/import-xls-precios", [authMiddleware.verifyToken,authMiddleware.hasGroup(['Liquidaciones', 'gComercial'])], (req, res, next) => {
     preciosProductosController.handleXLSUpload(req, res, next);
 });
+
+preciosProductosRouter.get("/cols-productos", [authMiddleware.verifyToken,authMiddleware.hasGroup(['gSistemas'])], (req, res) => {
+    preciosProductosController.getGridColsProducto(req, res);
+});
+
+preciosProductosRouter.post('/list-productos', [authMiddleware.verifyToken,authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => {
+    preciosProductosController.listProductos(req, res, next)
+})
+
+preciosProductosRouter.post('/changecell-producto', [authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => {
+    preciosProductosController.changecellProducto(req, res, next)
+})
+
+preciosProductosRouter.delete('/delete-producto/:ProductoCodigo', [authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => {
+    preciosProductosController.deleteProducto(req, res, next)
+})
