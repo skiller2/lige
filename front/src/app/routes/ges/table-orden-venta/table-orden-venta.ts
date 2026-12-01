@@ -101,6 +101,17 @@ export class TableOrdenVentaComponent implements OnInit {
               .join('\n');
         }
 
+        // Columna Diferencia: rojo si es negativa, verde si es positiva o cero
+        const diferenciaCol = cols.find((col: Column) => col.id === 'DiferenciaHoras');
+        if (diferenciaCol) {
+          diferenciaCol.formatter = (_row: number, _cell: number, value: any) => {
+            const numero = Number(value);
+            const color = Number.isFinite(numero) && numero < 0 ? 'red' : 'green';
+            return `<span style="color:${color}">${escapeHtml(value ?? '')}</span>`;
+          };
+          diferenciaCol.exportWithFormatter = true;
+        }
+
         return cols;
       }))
     , { initialValue: [] as Column[] })
