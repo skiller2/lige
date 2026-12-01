@@ -972,11 +972,6 @@ LEFT JOIN ClienteFacturacion fac
                 throw new ClientException('No se puede eliminar el producto porque tiene órdenes de venta consumidas');
             }
 
-            const facturacion = await queryRunner.query(`SELECT TOP 1 ProductoCodigo FROM Facturacion WHERE ProductoCodigo = @0`, [ProductoCodigo]);
-            if (facturacion.length > 0) {
-                throw new ClientException('No se puede eliminar el producto porque tiene facturación asociada');
-            }
-
             const parametrosVenta = await queryRunner.query(`SELECT TOP 1 ProductoCodigo FROM ParametroVentaDetalle WHERE ProductoCodigo = @0`, [ProductoCodigo]);
             if (parametrosVenta.length > 0) {
                 throw new ClientException('No se puede eliminar el producto porque tiene parámetros de venta asociados');
@@ -985,6 +980,7 @@ LEFT JOIN ClienteFacturacion fac
             // Sin órdenes de venta, los precios del producto se borran junto con él
             await queryRunner.query(`DELETE FROM ProductoPrecio WHERE ProductoCodigo = @0`, [ProductoCodigo]);
             await queryRunner.query(`DELETE FROM Producto WHERE ProductoCodigo = @0`, [ProductoCodigo]);
+            throw new ClientException('test: delete OK, se hace rollback');
             await queryRunner.commitTransaction();
             this.jsonRes({}, res, 'Registro eliminado exitoso');
         } catch (error) {
