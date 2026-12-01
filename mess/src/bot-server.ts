@@ -339,7 +339,7 @@ export class BotServer {
 
   private async sendPendingIaMessages() {
     for (const [chatId, data] of Object.entries(this.iaHistorial)) {
-      if (!data?.msgs || !Array.isArray(data.msgs) || data.origen!=ChatOrigin.MENSAJERIA) continue;
+      if (!data?.msgs || !Array.isArray(data.msgs) || data.origen != ChatOrigin.MENSAJERIA) continue;
       for (const m of data.msgs) {
         if (m.role !== ChatRole.ASSISTANT) continue;
         if (m.sendIt != null && m.sendIt !== false) continue;
@@ -425,7 +425,7 @@ export class BotServer {
               message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
             chatBotController.setChatOrigin(ctx.from, ChatOrigin.MENSAJERIA)
-            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, 'user')
+            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, ChatRole.USER)
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
             //for (const m of nuevos.filter(m => m.role === ChatRole.ASSISTANT && m.debug == false)) {
@@ -462,7 +462,7 @@ export class BotServer {
     }
 
     this.startCleanupInterval();
-    if (process.env.ENABLE_WHATSAPP_IA === 'true') { 
+    if (process.env.ENABLE_WHATSAPP_IA === 'true') {
       this.startPendingMsgInterval();
     }
 

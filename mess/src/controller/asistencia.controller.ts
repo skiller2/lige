@@ -4,6 +4,7 @@ import * as CryptoJS from 'crypto-js';
 import { botServer, dbServer } from "../index.ts";
 import { IA_HISTORIAL_TIMEOUT_MS } from "../bot-server.ts";
 import { chatBotController, personalController } from "./controller.module.ts";
+import { ChatRole } from "./chat.role.enum.ts";
 
 // Funciones del agente de asistencia (ASIS). PersonalId y chatId los pone siempre el servidor, nunca el modelo.
 
@@ -657,7 +658,7 @@ export class AsistenciaController extends BaseController {
       if (resultado !== 'PENDIENTE') {
         verificacion.resultado = resultado
         const data = { location: { latitude: verificacion.ubicacion.latitud, longitude: verificacion.ubicacion.longitud }, timestamp: new Date(verificacion.ubicacion.fecha).getTime() }
-        await chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, 'user')
+        await chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, ChatRole.USER)
       }
 
       this.jsonRes({ resultado, intentosRestantes }, res)

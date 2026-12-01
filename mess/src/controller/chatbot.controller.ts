@@ -419,11 +419,11 @@ export class ChatBotController extends BaseController {
     return this.jsonRes({ 'response': nuevos }, res, 'ok');
   }
 
-  setChatOrigin(chatId:string, origen:ChatOrigin){
-    botServer.iaHistorial[chatId].origen=origen
+  setChatOrigin(chatId: string, origen: ChatOrigin) {
+    botServer.iaHistorial[chatId].origen = origen
   }
 
-  async chatAgentProcess(chatId:string, message: string, data: any, role: string) {
+  async chatAgentProcess(chatId: string, message: string, data: any, role: ChatRole) {
     let recall = false
     let vuelta = 0
     const usuario = ""
@@ -774,7 +774,7 @@ export class ChatBotController extends BaseController {
     let resultado = null
     try {
       this.setChatOrigin(chatId, ChatOrigin.WEB)
-      resultado = await this.chatAgentProcess(chatId, message, data, 'user')
+      resultado = await this.chatAgentProcess(chatId, message, data, ChatRole.USER)
       resultado.nuevos.forEach(m => m.sendIt = true)
 
     } catch (e) {
