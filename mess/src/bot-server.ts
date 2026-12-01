@@ -438,6 +438,8 @@ export class BotServer {
             console.log(`TEST: [IA][${ctx.from}]`, ctx)
           } catch (error) {
             console.error(`[IA][${ctx.from}] ${error?.message}`)
+            // Aviso fijo: el detalle técnico no se muestra a la persona
+            await this.adapterProvider.sendMessage(ctx.from, 'Hubo un error procesando tu mensaje. Reintentá en unos minutos.', {}).catch(e => console.error(`[IA][${ctx.from}] No se pudo avisar el error: ${e?.message}`))
           }
         })
       }
