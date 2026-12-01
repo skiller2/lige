@@ -702,10 +702,36 @@ export class OrdenVentaController extends BaseController {
       const ordenes = await OrdenVentaController.getOrdenesVentaPeriodo(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
       const NroOrdenVentaBase = await OrdenVentaController.getOrdenVentaBase(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
 
+
+      const horasA = await queryRunner.query(
+        `SELECT SUM(itm.Cantidad) TotalHoraA FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSF' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+      const horasB = await queryRunner.query(
+        `SELECT SUM(itm.Cantidad) TotalHoraB FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSFB' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+
+      const result = await AsistenciaController.getObjetivoAsistencia(anio, mes, [`clidep.ClienteId = ${ClienteId} AND clidep.ClienteElementoDependienteId = ${ClienteElementoDependienteId}`], queryRunner)
+
+      const totalHorasN = result.asistencia.map(row => { return (row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras == 'N') ? row.totalhorascalc : 0 }).reduce((prev, curr) => prev + curr, 0)
+
+
+
+
       this.jsonRes(
         {
           Ordenes: ordenes,
-          NroOrdenVentaBase: NroOrdenVentaBase
+          NroOrdenVentaBase: NroOrdenVentaBase,
+          TotalHoraA:horasA[0].TotalHoraA,
+          TotalHoraB:horasB[0].TotalHoraB,
+          totalHorasN
         },
         res
       );

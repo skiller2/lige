@@ -2,6 +2,7 @@ import { Component, EventEmitter, Output, forwardRef, inject, input, signal } fr
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms'
 import { toSignal } from '@angular/core/rxjs-interop'
 import { noop, Observable } from 'rxjs'
+import { map } from 'rxjs/operators'
 import { SHARED_IMPORTS } from '@shared'
 import { SearchService } from '../../services/search.service'
 
@@ -28,9 +29,12 @@ export class ProductoSearchComponent implements ControlValueAccessor {
 
   private searchService = inject(SearchService)
 
-  productos = toSignal(this.searchService.getProductos() as Observable<ProductoOption[]>, {
-    initialValue: [] as ProductoOption[]
-  })
+  productos = toSignal(
+    (this.searchService.getProductos() as Observable<ProductoOption[]>).pipe(
+      map((ps) => [...(ps ?? [])].sort((a, b) => (a.label ?? '').localeCompare(b.label ?? '')))
+    ),
+    { initialValue: [] as ProductoOption[] }
+  )
 
   // Bloqueo desde la pantalla, independiente del disabled del FormControl
   bloqueado = input(false)

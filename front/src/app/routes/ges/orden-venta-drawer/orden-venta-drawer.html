@@ -23,7 +23,7 @@
         <input nz-input [value]="(mes() | number:'2.0-0') + '/' + anio()" [disabled]="true" />
       </nz-form-control>
 
-      <nz-form-label [nzXs]="24" [nzSm]="24" [nzMd]="5">Orden Venta ({{cabecera().Ordenes.length}})</nz-form-label>
+      <nz-form-label [nzXs]="24" [nzSm]="24" [nzMd]="5">Orden Venta ({{cabecera().Ordenes?.length}})</nz-form-label>
       <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="6">
         <nz-select style="width: 100%" [(ngModel)]="ordenVentaSeleccionada" [ngModelOptions]="{ standalone: true }"
           [nzDropdownMatchSelectWidth]="false">
@@ -32,7 +32,7 @@
             [nzLabel]="orden.NroOrdenVenta+' '+ orden.EstadoOrdenVenta"></nz-option>
           }
           <nz-option [nzValue]="-1" [nzLabel]="'Nueva'"></nz-option>
-          @if (cabecera().NroOrdenVentaBase  && cabecera().Ordenes.length==0){
+          @if (cabecera().NroOrdenVentaBase  && cabecera().Ordenes?.length==0){
             <nz-option [nzValue]="-2" [nzLabel]="'Nueva (copia desde OV'+ cabecera().NroOrdenVentaBase+')'"></nz-option>
           }
         </nz-select>

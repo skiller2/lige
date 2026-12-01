@@ -222,12 +222,35 @@ export class AsistenciaController extends BaseController {
        WHERE o.ClienteId = @0 AND o.ClienteElementoDependienteId=@3 AND o.Anio=@1 AND o.Mes =@2
        `, [ClienteId, anio, mes, ClienteElementoDependienteId])
 
+      const horasA = await queryRunner.query(
+        `SELECT SUM(itm.Cantidad) TotalHoraA FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSF' AND ov.EstadoOrdenVentaCodigo <> 'CAN'
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.Anio=@1 AND ov.Mes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+      const horasB = await queryRunner.query(
+        `SELECT SUM(itm.Cantidad) TotalHoraB FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSFB' AND ov.EstadoOrdenVentaCodigo <> 'CAN'
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.Anio=@1 AND ov.Mes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+
+      const result = await AsistenciaController.getObjetivoAsistencia(anio, mes, [`clidep.ClienteId = ${ClienteId} AND clidep.ClienteElementoDependienteId = ${ClienteElementoDependienteId}`], queryRunner)
+
+      const totalHorasN = result.asistencia.map(row => { return (row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras == 'N') ? row.totalhorascalc : 0 }).reduce((prev, curr) => prev + curr, 0)
+
+
+
       if (hf[0]) {
-        TotalHoraA = hf[0].TotalHoraA
-        TotalHoraB = hf[0].TotalHoraB
+//        TotalHoraA = hf[0].TotalHoraA
+//        TotalHoraB = hf[0].TotalHoraB
+        TotalHoraA = horasA[0].TotalHoraA
+        TotalHoraB = horasB[0].TotalHoraB
         Observaciones = hf[0].Observaciones
       }
-      this.jsonRes({ TotalHoraA, TotalHoraB, Observaciones }, res, `Horas Actualizadas`);
+      this.jsonRes({ TotalHoraA, TotalHoraB, totalHorasN, Observaciones }, res, `Horas Actualizadas`);
     } catch (error) {
       await this.rollbackTransaction(queryRunner)
       return next(error)

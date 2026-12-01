@@ -39,7 +39,7 @@ export class OrdenVentaDrawerComponent {
 
 
       if (this.ordenVentaSeleccionada() <= 0) {
-        if (this.cabecera().Ordenes.length)
+        if (this.cabecera().Ordenes?.length)
           this.ordenVentaSeleccionada.set(this.cabecera().Ordenes[0].NroOrdenVenta)
         else if (this.cabecera().NroOrdenVentaBase > 0)
           this.ordenVentaSeleccionada.set(-1) //Fuerzo Alta Nueva.  Si -2 entonces al entrar y salir graba orden desde plantilla
