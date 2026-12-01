@@ -1281,6 +1281,10 @@ export class OrdenVentaController extends BaseController {
       if (cabecera[0].EstadoOrdenVentaCodigo != 'PEN' && cabecera[0].EstadoOrdenVentaCodigo != 'FIN' && cabecera[0].EstadoOrdenVentaCodigo != 'AFA')
         throw new ClientException(`No se puede cambiar el estado de la orden de venta`);
 
+      if (cabecera[0].EstadoOrdenVentaCodigo == EstadoOrdenVentaCodigo)
+        throw new ClientException(`La orden ya posee el estado indicado`);
+
+
       // Los comprobantes de la orden: el nuevo se suma a los que ya tenga
       const comprobantesActuales = await queryRunner.query(`
         SELECT ComprobanteNro, ComprobanteTipoCodigo FROM Comprobante WHERE NroOrdenVenta = @0
@@ -1294,7 +1298,12 @@ export class OrdenVentaController extends BaseController {
       if (EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_FACTURADA || EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR) {
         const [detalle] = await queryRunner.query(`
               SELECT COUNT(*) AS Incompletos FROM ItemOrdenVenta
-              WHERE NroOrdenVenta = @0 AND (Cantidad IS NULL OR (ImporteUnitario IS NULL AND ISNULL(Bonificacion,0) <> 100))
+              WHERE NroOrdenVenta = @0 AND ( 
+                ISNULL(Cantidad,0) = 0 OR 
+                ISNULL(ImporteUnitario,0) = 0 OR 
+                ISNULL(Bonificacion,0) >100 OR 
+                ISNULL(Bonificacion,0) <0
+              )
             `, [NroOrdenVenta]);
 
         if (detalle.Incompletos)
