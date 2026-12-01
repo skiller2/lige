@@ -91,8 +91,8 @@ export class OrdenVentaDrawerComponent {
     }
   }
 
-  async cambioEstado(Estado:string){
-    
+  async cambioEstado(EstadoOrdenVentaCodigo:string){
+      await firstValueFrom(this.apiService.setOrdenVentaEstado(this.ordenVentaSeleccionada(),EstadoOrdenVentaCodigo))
   }
 
 }

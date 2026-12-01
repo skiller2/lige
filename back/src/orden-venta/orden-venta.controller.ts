@@ -166,17 +166,17 @@ const columnasGrillaOrdenes: any[] = [
     maxWidth: 160
   },
 
-    {
-      id: "GrupoActividadId",
-      name: "Grupo Actividad",
-      field: "GrupoActividadDetalle",
-      fieldName: "gaobj.GrupoActividadId",
-      type: "string",
-      searchComponent: "inputForGrupoActividadSearch",
-      sortable: true,
-      hidden: false,
-      searchHidden: false
-    },
+  {
+    id: "GrupoActividadId",
+    name: "Grupo Actividad",
+    field: "GrupoActividadDetalle",
+    fieldName: "gaobj.GrupoActividadId",
+    type: "string",
+    searchComponent: "inputForGrupoActividadSearch",
+    sortable: true,
+    hidden: false,
+    searchHidden: false
+  },
   {
     id: "GrupoActividadNumero",
     name: "Grupo Actividad Número",
@@ -1249,6 +1249,69 @@ export class OrdenVentaController extends BaseController {
 
       return this.jsonRes({ actualizadas, comprobantes }, res, detalle.join(', '));
 
+    } catch (error) {
+      await this.rollbackTransaction(queryRunner);
+      return next(error);
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async setOrdenVentaEstado(req: Request, res: Response, next: NextFunction) {
+    const EstadoOrdenVentaCodigo = req.body.EstadoOrdenVentaCodigo
+    const NroOrdenVenta = req.body.NroOrdenVenta
+    const queryRunner = await getConnection(res.locals.userName);
+
+    try {
+      const usuario = res.locals.userName;
+      const ip = this.getRemoteAddress(req);
+      const ahora = new Date();
+      if (!EstadoOrdenVentaCodigo)
+        throw new ClientException("Debe seleccionar un estado")
+      if (!NroOrdenVenta)
+        throw new ClientException("Debe seleccionar una orden de venta")
+
+      const cabecera = await queryRunner.query(`
+            SELECT ClienteId, TRIM(EstadoOrdenVentaCodigo) AS EstadoOrdenVentaCodigo FROM OrdenVenta WHERE NroOrdenVenta = @0
+          `, [NroOrdenVenta]);
+
+      if (!cabecera[0])
+        throw new ClientException(`No se encontró la orden de venta ${NroOrdenVenta}`);
+
+      if (cabecera[0].EstadoOrdenVentaCodigo != 'PEN' && cabecera[0].EstadoOrdenVentaCodigo != 'FIN' && cabecera[0].EstadoOrdenVentaCodigo != 'AFA')
+        throw new ClientException(`No se puede cambiar el estado de la orden de venta`);
+
+      // Los comprobantes de la orden: el nuevo se suma a los que ya tenga
+      const comprobantesActuales = await queryRunner.query(`
+        SELECT ComprobanteNro, ComprobanteTipoCodigo FROM Comprobante WHERE NroOrdenVenta = @0
+      `, [NroOrdenVenta]);
+
+      if (comprobantesActuales.length)
+        throw new ClientException(`Ya tiene comprobantes, no se puede cambiar el estado`);
+
+
+      // AFA/FAC: sin ítems incompletos
+      if (EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_FACTURADA || EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR) {
+        const [detalle] = await queryRunner.query(`
+              SELECT COUNT(*) AS Incompletos FROM ItemOrdenVenta
+              WHERE NroOrdenVenta = @0 AND (Cantidad IS NULL OR (ImporteUnitario IS NULL AND ISNULL(Bonificacion,0) <> 100))
+            `, [NroOrdenVenta]);
+
+        if (detalle.Incompletos)
+          throw new ClientException(`No se puede facturar la orden ${NroOrdenVenta}: hay ítems sin cantidad o sin importe unitario`);
+
+        // Coincidencia solo al pasar a AFA
+        await this.validarImportesVigentes(queryRunner, NroOrdenVenta,
+          EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR && EstadoOrdenVentaCodigo !== ESTADO_ORDEN_VENTA_A_FACTURAR);
+      }
+
+      await queryRunner.query(`
+            UPDATE OrdenVenta
+            SET EstadoOrdenVentaCodigo = @1, AudFechaMod = @2, AudUsuarioMod = @3, AudIpMod = @4
+            WHERE NroOrdenVenta = @0
+          `, [NroOrdenVenta, EstadoOrdenVentaCodigo, ahora, usuario, ip]);
+
+      return this.jsonRes({}, res);
     } catch (error) {
       await this.rollbackTransaction(queryRunner);
       return next(error);
