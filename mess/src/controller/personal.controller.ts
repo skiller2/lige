@@ -2,6 +2,10 @@ import { BaseController, ClientException } from "./base.controller.ts";
 import type { NextFunction, Request, Response } from "express";
 import * as CryptoJS from 'crypto-js';
 import { botServer, dbServer } from "../index.ts";
+import { chatBotController } from "./controller.module.ts";
+
+// Mensaje con el que se dispara la IA cuando la persona termina la validación de identidad en la web
+const MENSAJE_IDENTIDAD_VALIDADA = 'La persona completó la validación de identidad en la web. Consultá getPersonaState y pedile el código de verificación.'
 
 export class PersonalController extends BaseController {
   async setPersonalAdelanto(personalId: any, anio: any, mes: any, monto: number) {
@@ -350,7 +354,10 @@ export class PersonalController extends BaseController {
 
       await queryRunner.commitTransaction()
 
-      botServer.runFlow(telNro, 'REGISTRO_FINAL')
+      if (process.env.ENABLE_WHATSAPP_IA === 'true') {
+        await chatBotController.chatAgentProcess(telNro, MENSAJE_IDENTIDAD_VALIDADA, {}, 'Interno')
+      } else
+        botServer.runFlow(telNro, 'REGISTRO_FINAL')
 
 
       this.jsonRes({ codigo }, res);

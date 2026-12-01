@@ -6,6 +6,8 @@ import { botServer, dbServer } from "../index.ts";
 import { documentosController, personalController, novedadController, objetivoController, asistenciaController } from "./controller.module.ts";
 import { PersonalController } from "./personal.controller.ts";
 import { DocumentosController } from "./documentos.controller.ts";
+import { ChatOrigin } from "./chat.origin.enum.ts";
+import { ChatRole } from "./chat.role.enum.ts";
 import type { QueryRunner } from "typeorm";
 
 export class ChatBotController extends BaseController {
@@ -417,7 +419,11 @@ export class ChatBotController extends BaseController {
     return this.jsonRes({ 'response': nuevos }, res, 'ok');
   }
 
-  async chatAgentProcess(chatId,message:string,data:any,interno:boolean=false){
+  setChatOrigin(chatId: string, origen: ChatOrigin) {
+    botServer.iaHistorial[chatId].origen = origen
+  }
+
+  async chatAgentProcess(chatId: string, message: string, data: any, role: ChatRole) {
     let recall = false
     let vuelta = 0
     const usuario = ""
@@ -436,15 +442,14 @@ export class ChatBotController extends BaseController {
       if (!botServer.iaHistorial[chatId]?.msgs?.length || botServer.iaHistorial[chatId]?.finished) {
         const agent = await this.getChatBotAgent(queryRunner, 'AUTH')
         botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', debug: true }
-        botServer.iaHistorial[chatId].msgs.push({ id: 0, role: "system", content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
+        botServer.iaHistorial[chatId].msgs.push({ id: 0, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
       }
-      // Un mensaje interno del sistema (ej. aviso de verificación facial) no se muestra como escrito por el usuario
-      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: "user", content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: interno })
+      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.USER, content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: false });
       botServer.iaHistorial[chatId].timestamp = Date.now()
 
       // Ubicación compartida (WhatsApp o simulada desde el chat): la usan las funciones de asistencia
-//      if (Number.isFinite(latitud) && Number.isFinite(longitud))
-//        botServer.iaHistorial[chatId].ubicacion = { latitud, longitud, fecha: new Date() }
+      //      if (Number.isFinite(latitud) && Number.isFinite(longitud))
+      //        botServer.iaHistorial[chatId].ubicacion = { latitud, longitud, fecha: new Date() }
 
       const now = new Date()
 
@@ -652,8 +657,8 @@ export class ChatBotController extends BaseController {
                 output = await asistenciaController.getObjetivosSugeridos(personalId, args?.Latitud, args?.Longitud)
                 break;
               case 'getUbicacion': {
-                const ubicacionMsg = [...botServer.iaHistorial[chatId].msgs].reverse().find(m=>m.data?.location?.coords)?.data.location
-                output = { latitud: ubicacionMsg?.coords?.latitude ?? null, longitud: ubicacionMsg?.coords?.longitude ?? null }
+                const ubicacionMsg = [...botServer.iaHistorial[chatId].msgs].reverse().find(m => m.data?.location?.latitude != null)?.data.location
+                output = { latitud: ubicacionMsg?.latitude ?? null, longitud: ubicacionMsg?.longitude ?? null }
                 break;
               }
               case 'getVerificacionFacial': {
@@ -678,8 +683,8 @@ export class ChatBotController extends BaseController {
                 output = await asistenciaController.modificarObjetivoUltimoRegistro(personalId, args.ClienteId, args.ClienteElementoDependienteId, Motivo1)
                 break;
               case 'anularRegistroAsistencia':
-                 const Motivo = String(args?.Observaciones ?? '').trim() || null
-                 const RegistroAsistenciaCodigo = Number(args?.RegistroAsistenciaCodigo)
+                const Motivo = String(args?.Observaciones ?? '').trim() || null
+                const RegistroAsistenciaCodigo = Number(args?.RegistroAsistenciaCodigo)
                 output = await asistenciaController.anularRegistroAsistencia(personalId, RegistroAsistenciaCodigo, Motivo)
                 break;
               case 'getLinkVerificacionFacial': {
@@ -730,7 +735,7 @@ export class ChatBotController extends BaseController {
             const outputJson = JSON.stringify(output)
 
             botServer.iaHistorial[chatId].msgs.push({
-              id: botServer.iaHistorial[chatId].msgs.length, role: "tool", content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true
+              id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true
             });
 
             if (tool.function.name == 'transferirAgente' && (output as any)?.ChatBotPromptCodigo) {
@@ -738,8 +743,8 @@ export class ChatBotController extends BaseController {
               botServer.iaHistorial[chatId].prompt = (output as any)?.Prompt ?? ''
               botServer.iaHistorial[chatId].agent = (output as any)?.ChatBotPromptCodigo ?? ''
 
-              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: "system", content: botServer.iaHistorial[chatId].prompt, agent: botServer.iaHistorial[chatId].agent, debug: true });
-              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: "user", content: message, debug: true, agent: botServer.iaHistorial[chatId].agent })
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, agent: botServer.iaHistorial[chatId].agent, debug: true });
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.USER, content: message, debug: true, agent: botServer.iaHistorial[chatId].agent })
             }
             botServer.iaHistorial[chatId].timestamp = Date.now()
 
@@ -748,15 +753,14 @@ export class ChatBotController extends BaseController {
         }
       } while (recall);
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
-      botServer.iaHistorial[chatId].msgs.forEach(m => m.sendIt = true)
-      return {nuevos}
+      return { nuevos }
     } catch (err) {
 
       const mensaje = err instanceof Error ? err.message : String(err)
       //const mensaje = 'Ups, hubo un error procesando.  Reintente en unos minutos'
-      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: "system", content: mensaje, agent: botServer.iaHistorial[chatId].agent, debug: true });
+      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.SYSTEM, content: mensaje, agent: botServer.iaHistorial[chatId].agent, debug: true });
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
-      throw new ClientException(mensaje,nuevos)
+      throw new ClientException(mensaje, nuevos)
 
     } finally {
       await queryRunner.release()
@@ -769,8 +773,11 @@ export class ChatBotController extends BaseController {
     const data = Object(req.body.data)
     let resultado = null
     try {
-      resultado =await this.chatAgentProcess(chatId,message,data)
-    } catch(e) {
+      resultado = await this.chatAgentProcess(chatId, message, data, ChatRole.USER)
+      this.setChatOrigin(chatId, ChatOrigin.WEB)
+      resultado.nuevos.forEach(m => m.sendIt = true)
+
+    } catch (e) {
       return next(e)
     }
     return this.jsonRes({ 'response': resultado.nuevos }, res, 'ok');

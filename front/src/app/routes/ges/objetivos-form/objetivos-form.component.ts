@@ -393,8 +393,10 @@ export class ObjetivosFormComponent {
 
   async deleteObjetivo() {
     const form = this.formObjetivo().value()
+    // Solo los ids que usa el back: el form completo en la URL excede el largo permitido
+    const params = { ObjetivoId: form.ObjetivoId, ClienteId: form.ClienteId, ClienteElementoDependienteId: form.ClienteElementoDependienteId }
     try {
-      await firstValueFrom(this.apiService.deleteObjetivos(form));
+      await firstValueFrom(this.apiService.deleteObjetivos(params));
       this.onAddorUpdate.emit();
       this.router.navigate(['/ges', 'objetivos', 'listado']);
     } catch (error) {

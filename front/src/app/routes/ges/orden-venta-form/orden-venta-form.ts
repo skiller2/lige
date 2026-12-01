@@ -155,8 +155,8 @@ export class OrdenVentaFormComponent {
 
       disabled(productoPath.ImporteUnitario)
       // Fuera de la pantalla de órdenes de venta los datos de factura son solo lectura
-      disabled(productoPath.CantidadEnFactura, () => !this.origenCrud())
-      disabled(productoPath.Bonificacion, () => !this.origenCrud())
+      //disabled(productoPath.CantidadEnFactura, () => !this.origenCrud())
+      //disabled(productoPath.Bonificacion, () => !this.origenCrud())
       // Vacía o entre 0 y 100, igual que valida el back
       validate(productoPath.Bonificacion, (ctx) => {
         const valor = String(ctx.value() ?? '').trim()

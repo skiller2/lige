@@ -1,13 +1,13 @@
 <nz-drawer [nzClosable]="true" [nzVisible]="visible()" [nzOffsetX]="0" [nzPlacement]="placement" [nzWidth]="1000"
-  nzTitle="Edición Masiva de Órdenes de Ventass" (nzOnClose)="visible.set(false)">
+  nzTitle="Edición Masiva de Órdenes de Ventas" (nzOnClose)="visible.set(false)">
   <!-- Sin @if alrededor: nz-drawer busca este template una sola vez al crearse (query estática),
     y dentro de un @if todavía no existe. El drawer ya lo dibuja solo cuando está abierto. -->
   <ng-container *nzDrawerContent>
 
     <form (ngSubmit)="save()">
-      <!-- DEBUG: modelo del formulario, sacar cuando se termine de probar -->
+      <!-- DEBUG: modelo del formulario, sacar cuando se termine de probar 
       <p>{{ ordenVentaMasiva() | json }}</p>
-
+-->
       <div class="input-container1">
         <div class="input-label">Agregar</div>
       </div>

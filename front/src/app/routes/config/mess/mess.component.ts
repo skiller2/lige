@@ -175,7 +175,7 @@ export class MessComponent implements OnInit, OnDestroy {
       const resp: any = await firstValueFrom(this.apiService.sendChatMessageAgent(
         `Ubicación compartida: ${location.coords.latitude}, ${location.coords.longitude}`,
         this.chatId(),
-        {location}
+        { location: { latitude: location.coords.latitude, longitude: location.coords.longitude } }
       ))
       this.msgs.update(list => [...list, ...resp.response])
       this.scrollChatToBottom()

@@ -29,8 +29,13 @@ import { toAsk, httpInject } from "@builderbot-plugins/openai-assistants/dist/in
 import { Ollama } from "ollama";
 import { ClientException } from "./controller/base.controller.ts";
 import { ModelArtsClient } from "./modelarts-client.ts";
+import { chatBotController } from "./controller/controller.module.ts";
+import { ChatOrigin } from "./controller/chat.origin.enum.ts";
+import { ChatRole } from "./controller/chat.role.enum.ts";
+import { FileUploadController } from "./controller/file-upload.controller.ts";
 
-export const IA_HISTORIAL_TIMEOUT_MS =(Number(process.env.IA_HISTORIAL_TIMEOUT_SECS) || 30 * 60) * 1000;
+
+export const IA_HISTORIAL_TIMEOUT_MS = (Number(process.env.IA_HISTORIAL_TIMEOUT_SECS) || 30 * 60) * 1000;
 const IA_HISTORIAL_CLEANUP_INTERVAL_MS = (Number(process.env.IA_HISTORIAL_CLEANUP_INTERVAL_SECS) || 1 * 60) * 1000;
 
 
@@ -64,17 +69,19 @@ export class BotServer {
   private tgConfig: any
   private botPort: number
   private ASSISTANT_ID: string
-  
+
   public iaPromptHash: string
-  public servicioIA: Ollama|ModelArtsClient = null
+  public servicioIA: Ollama | ModelArtsClient = null
 
   public userQueues = new Map();
   public userLocks = new Map(); // New lock mechanism
 
   public iaHistorial: Record<string, any> = {};
-  
+
   private cleanupInterval: NodeJS.Timeout | null = null;
-  
+
+  private pendingMsgInterval: NodeJS.Timeout | null = null;
+
   constructor(provider: string) {
     this.ASSISTANT_ID = process.env.ASSISTANT_ID ?? ''
     switch (provider) {
@@ -119,14 +126,14 @@ export class BotServer {
     this.botPort = Number(process.env.BOT_PORT) || 3008
     this.providerId = provider + "_" + String(process.env.PROVIDER_ID) || ""
 
-/*
-    this.servicioIA = new Ollama({
-      host: "https://ollama.com",
-      headers: {
-        Authorization: "Bearer " + process.env.OLLAMA_API_KEY,
-      },
-    });
-*/
+    /*
+        this.servicioIA = new Ollama({
+          host: "https://ollama.com",
+          headers: {
+            Authorization: "Bearer " + process.env.OLLAMA_API_KEY,
+          },
+        });
+    */
     this.servicioIA = new ModelArtsClient({
       host: process.env.MODELARTS_HOST || "https://api-ap-southeast-1.modelarts-maas.com/openai/v1",
       apiKey: process.env.MODELARTS_API_KEY || "",
@@ -244,7 +251,7 @@ export class BotServer {
 
     const response = await this.servicioIA.chat({
       model: process.env.MODEL,
-      messages: [{ role: "user", content: "Buenos dias" }],
+      messages: [{ role: ChatRole.USER, content: "Buenos dias" }],
       stream: true,
     });
 
@@ -308,7 +315,7 @@ export class BotServer {
         continue;
       }
       if (now - data.timestamp > IA_HISTORIAL_TIMEOUT_MS && !data.finished) {
-        this.iaHistorial[chatId].msgs.push({ role: "assistant", content: "Sesion cerrada por inactividad. Por favor, inicie nuevamente la conversación." });
+        this.iaHistorial[chatId].msgs.push({ role: ChatRole.ASSISTANT, content: "Sesion cerrada por inactividad. Por favor, inicie nuevamente la conversación." });
         this.iaHistorial[chatId].finished = true;
       }
     }
@@ -330,18 +337,45 @@ export class BotServer {
     }
   }
 
+  private async sendPendingIaMessages() {
+    for (const [chatId, data] of Object.entries(this.iaHistorial)) {
+      if (!data?.msgs || !Array.isArray(data.msgs) || data.origen != ChatOrigin.MENSAJERIA) continue;
+      for (const m of data.msgs) {
+        if (m.role !== ChatRole.ASSISTANT) continue;
+        if (m.sendIt != null && m.sendIt !== false) continue;
+        // Pedidos de tool o mensajes sin texto: son internos, no se envían
+        if (m.tool_calls?.length || !m.content) continue;
+        try {
+          await this.adapterProvider.sendMessage(chatId, m.content, {})
+          m.sendIt = true;
+        } catch (error) {
+          console.error(`[IA][${chatId}] Error enviando mensaje pendiente:`, error?.message);
+        } finally {
+        }
+      }
+    }
+  }
+
+  private startPendingMsgInterval() {
+    const intervalMs = (Number(process.env.PENDING_MSG_INTERVAL_MS) || 5 * 1000);
+    if (this.pendingMsgInterval) {
+      clearInterval(this.pendingMsgInterval);
+    }
+    this.pendingMsgInterval = setInterval(async () => {
+      await this.sendPendingIaMessages();
+    }, intervalMs);
+  }
+
+  private stopPendingMsgInterval() {
+    if (this.pendingMsgInterval) {
+      clearInterval(this.pendingMsgInterval);
+      this.pendingMsgInterval = null;
+    }
+  }
+
   public async init() {
 
     Utils.removeBotFileSessions()
-
-    const adapterFlow = createFlow([
-      flowLogin, flowMenu, flowValidateCode, flowRecibo, flowMonotributo,
-      flowRemoveTel, idleFlow, flowInformacionPersonal, flowInformacionEmpresa, flowDescargaDocs,
-      flowNovedad, flowNovedadCodObjetivo, flowNovedadTipo, flowNovedadDescrip, flowNovedadHora, flowNovedadFecha, flowNovedadEnvio,
-      flowNovedadAccion, flowNovedadRouter, flowNovedadRecibirDocs, flowNovedadPendiente, flowConsNovedadPendiente, flowProactivoNovedad, flowSinRegistrar,
-      flowAdelanto, flowFormAdelanto
-    ])
-
 
     //    this.adapterProvider = await createProvider(TelegramProvider, this.tgConfig )
 
@@ -353,13 +387,60 @@ export class BotServer {
 
     if (this.adapterProvider) {
 
+      // Con IA no hay flows: los mensajes los atiende el listener de abajo
+      const adapterFlow = process.env.ENABLE_WHATSAPP_IA === 'true' ? createFlow([]) : createFlow([
+        flowLogin, flowMenu, flowValidateCode, flowRecibo, flowMonotributo,
+        flowRemoveTel, idleFlow, flowInformacionPersonal, flowInformacionEmpresa, flowDescargaDocs,
+        flowNovedad, flowNovedadCodObjetivo, flowNovedadTipo, flowNovedadDescrip, flowNovedadHora, flowNovedadFecha, flowNovedadEnvio,
+        flowNovedadAccion, flowNovedadRouter, flowNovedadRecibirDocs, flowNovedadPendiente, flowConsNovedadPendiente, flowProactivoNovedad, flowSinRegistrar,
+        flowAdelanto, flowFormAdelanto
+      ])
+
+      // Siempre se crea: es lo que conecta el proveedor con WhatsApp
       this.botHandle = await createBot({
         flow: adapterFlow,
         provider: this.adapterProvider,
         database: adapterDB,
-
       })
 
+      if (process.env.ENABLE_WHATSAPP_IA === 'true') {
+        this.adapterProvider.on('message', async (ctx) => {
+
+          if (ctx.type == 'dispatch' || ctx.key?.fromMe) return
+          try {
+            let message = ctx.body
+            let data: any = {}
+            await this.adapterProvider.typing(ctx.message_id, 3000)
+
+            if (/^_event_(media|document)_/.test(ctx.body)) {
+              const { mimetype, filename } = Utils.getFileData(ctx)
+              const localPath = await this.adapterProvider.saveFile(ctx, { path: FileUploadController.getTempPath() })
+              const tempfilename = localPath.split('\\').pop()
+              data = { file: { mimetype, filename, tempfilename, ctx } }
+              message = `Se recibió un archivo adjunto (${filename}, ${mimetype}). Quedó guardado en temp como ${tempfilename}.`
+            }
+            if (ctx.body.startsWith('_event_location_')) {
+              const latitude = ctx.latitude
+              const longitude = ctx.longitude
+
+              data = { location: { latitude, longitude, ctx } }
+              message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
+            }
+            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, ChatRole.USER)
+            chatBotController.setChatOrigin(ctx.from, ChatOrigin.MENSAJERIA)
+
+            // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
+            //for (const m of nuevos.filter(m => m.role === ChatRole.ASSISTANT && m.debug == false)) {
+            //  await this.adapterProvider.sendMessage(ctx.from, m.content, {})
+            //}
+            //nuevos.forEach(m => m.sendIt = true)
+
+            console.log(`TEST: [IA][${ctx.from}]`, ctx)
+          } catch (error) {
+            console.error(`[IA][${ctx.from}] ${error?.message}`)
+          }
+        })
+      }
 
       this.adapterProvider.on('ready', () => {
         this.statusMsg = 'ONLINE'
@@ -378,11 +459,14 @@ export class BotServer {
 
       // Listener global para ver todos los webhooks de status
       this.adapterProvider.on('notice', (noticeData) => {
-
+        console.log('notice ',noticeData)
       });
     }
 
     this.startCleanupInterval();
+    if (process.env.ENABLE_WHATSAPP_IA === 'true') {
+      this.startPendingMsgInterval();
+    }
 
     if (this.adapterProvider)
       this.botHandle.httpServer(this.botPort)
