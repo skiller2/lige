@@ -337,16 +337,16 @@ export class BotServer {
 
   private async sendPendingIaMessages() {
     for (const [chatId, data] of Object.entries(this.iaHistorial)) {
-      if (!data?.msgs || !Array.isArray(data.msgs)) continue;
+      if (!data?.msgs || !Array.isArray(data.msgs) || data.origen!='MENSAJERIA') continue;
       for (const m of data.msgs) {
         if (m.role !== 'assistant') continue;
         if (m.sendIt != null && m.sendIt !== false) continue;
         try {
           await this.adapterProvider.sendMessage(chatId, m.content, {})
+          m.sendIt = true;
         } catch (error) {
           console.error(`[IA][${chatId}] Error enviando mensaje pendiente:`, error?.message);
         } finally {
-          m.sendIt = true;
         }
       }
     }
@@ -422,7 +422,7 @@ export class BotServer {
               data = { location: { latitude, longitude, ctx } }
               message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
-
+            chatBotController.setChatOrigin(ctx.from,'MENSAJERIA')
             const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, 'user')
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)

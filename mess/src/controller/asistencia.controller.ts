@@ -657,7 +657,7 @@ export class AsistenciaController extends BaseController {
       if (resultado !== 'PENDIENTE') {
         verificacion.resultado = resultado
         const data = { location: { latitude: verificacion.ubicacion.latitud, longitude: verificacion.ubicacion.longitud }, timestamp: new Date(verificacion.ubicacion.fecha).getTime() }
-        await chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, 'Interno')
+        await chatBotController.chatAgentProcess(chatId, MENSAJE_VERIFICACION_TERMINADA, data, 'user')
       }
 
       this.jsonRes({ resultado, intentosRestantes }, res)
