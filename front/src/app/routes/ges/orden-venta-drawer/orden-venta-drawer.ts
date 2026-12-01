@@ -23,6 +23,14 @@ export class OrdenVentaDrawerComponent {
   cabecera = signal<any>({})
   ordenVentaSeleccionada = signal<number>(0)
 
+  porcentajeHoras = computed(() => {
+    const c = this.cabecera()
+    const ordenEnOV = (c.TotalHoraA ?? 0) + (c.TotalHoraB ?? 0)
+    const total = c?.totalHorasN
+    if (!total) return 0
+    return ordenEnOV * 100 / total
+  })
+
   private apiService = inject(ApiService)
   private ordenVentaForm = viewChild.required<OrdenVentaFormComponent>('ordenVentaForm')
 
