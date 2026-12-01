@@ -2095,6 +2095,12 @@ export class ApiService {
     );
   }
 
+  setOrdenVentaEstado(NroOrdenVenta:number,EstadoOrdenVentaCodigo:string) {
+    return this.http.post<ResponseJSON<any>>('/api/orden-venta/estado', {NroOrdenVenta,EstadoOrdenVentaCodigo}).pipe(
+      tap((res: ResponseJSON<any>) => this.response(res)),
+    );
+  }
+
   setOrdenVentaMasiva(ordenVentaMasiva: any) {
     return this.http.post<ResponseJSON<any>>('/api/orden-venta/masiva', ordenVentaMasiva).pipe(
       tap((res: ResponseJSON<any>) => this.response(res)),

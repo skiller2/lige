@@ -166,17 +166,17 @@ const columnasGrillaOrdenes: any[] = [
     maxWidth: 160
   },
 
-    {
-      id: "GrupoActividadId",
-      name: "Grupo Actividad",
-      field: "GrupoActividadDetalle",
-      fieldName: "gaobj.GrupoActividadId",
-      type: "string",
-      searchComponent: "inputForGrupoActividadSearch",
-      sortable: true,
-      hidden: false,
-      searchHidden: false
-    },
+  {
+    id: "GrupoActividadId",
+    name: "Grupo Actividad",
+    field: "GrupoActividadDetalle",
+    fieldName: "gaobj.GrupoActividadId",
+    type: "string",
+    searchComponent: "inputForGrupoActividadSearch",
+    sortable: true,
+    hidden: false,
+    searchHidden: false
+  },
   {
     id: "GrupoActividadNumero",
     name: "Grupo Actividad Número",
@@ -483,6 +483,15 @@ export class OrdenVentaController extends BaseController {
 
     try {
       const ordenDs = await this.getOrdenVentaQuery(queryRunner, NroOrdenVenta)
+      const ClienteId = ordenDs.ClienteId
+      const ClienteElementoDependienteId = ordenDs.ClienteElementoDependienteId
+      const anio = ordenDs.PeriodoAnio
+      const mes = ordenDs.PeriodoMes
+      const gh = await this.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
+
+      ordenDs.TotalHoraA = gh.TotalHoraA,
+        ordenDs.TotalHoraB = gh.TotalHoraB,
+        ordenDs.totalHorasN = gh.totalHorasN
       this.jsonRes(ordenDs, res);
 
     } catch (error) {
@@ -690,6 +699,32 @@ export class OrdenVentaController extends BaseController {
       throw new ClientException(fieldErrors.map(error => error.message), { fieldErrors });
   }
 
+  async getHorasGenerales(queryRunner: QueryRunner, ClienteId: number, ClienteElementoDependienteId, anio: number, mes: number) {
+    const horasA = await queryRunner.query(
+      `SELECT SUM(itm.Cantidad) TotalHoraA FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSF' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+    const horasB = await queryRunner.query(
+      `SELECT SUM(itm.Cantidad) TotalHoraB FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSFB' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+
+    const result = await AsistenciaController.getObjetivoAsistencia(anio, mes, [`clidep.ClienteId = ${ClienteId} AND clidep.ClienteElementoDependienteId = ${ClienteElementoDependienteId}`], queryRunner)
+
+    const totalHorasN = result.asistencia.map(row => { return (row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras == 'N') ? row.totalhorascalc : 0 }).reduce((prev, curr) => prev + curr, 0)
+
+    return {
+      TotalHoraA: horasA[0].TotalHoraA ? horasA[0].TotalHoraA : 0,
+      TotalHoraB: horasB[0].TotalHoraB ? horasB[0].TotalHoraB : 0,
+      totalHorasN: totalHorasN | 0
+    }
+  }
 
   async getCabecera(req: Request, res: Response, next: NextFunction) {
     const ClienteElementoDependienteId = Number(req.params.ClienteElementoDependienteId);
@@ -701,11 +736,15 @@ export class OrdenVentaController extends BaseController {
     try {
       const ordenes = await OrdenVentaController.getOrdenesVentaPeriodo(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
       const NroOrdenVentaBase = await OrdenVentaController.getOrdenVentaBase(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
+      const gh = await this.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
 
       this.jsonRes(
         {
           Ordenes: ordenes,
-          NroOrdenVentaBase: NroOrdenVentaBase
+          NroOrdenVentaBase: NroOrdenVentaBase,
+          TotalHoraA: gh.TotalHoraA,
+          TotalHoraB: gh.TotalHoraB,
+          totalHorasN: gh.totalHorasN
         },
         res
       );
@@ -1249,6 +1288,78 @@ export class OrdenVentaController extends BaseController {
 
       return this.jsonRes({ actualizadas, comprobantes }, res, detalle.join(', '));
 
+    } catch (error) {
+      await this.rollbackTransaction(queryRunner);
+      return next(error);
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async setOrdenVentaEstado(req: Request, res: Response, next: NextFunction) {
+    const EstadoOrdenVentaCodigo = req.body.EstadoOrdenVentaCodigo
+    const NroOrdenVenta = req.body.NroOrdenVenta
+    const queryRunner = await getConnection(res.locals.userName);
+
+    try {
+      const usuario = res.locals.userName;
+      const ip = this.getRemoteAddress(req);
+      const ahora = new Date();
+      if (!EstadoOrdenVentaCodigo)
+        throw new ClientException("Debe seleccionar un estado")
+      if (!NroOrdenVenta)
+        throw new ClientException("Debe seleccionar una orden de venta")
+
+      const cabecera = await queryRunner.query(`
+            SELECT ClienteId, TRIM(EstadoOrdenVentaCodigo) AS EstadoOrdenVentaCodigo FROM OrdenVenta WHERE NroOrdenVenta = @0
+          `, [NroOrdenVenta]);
+
+      if (!cabecera[0])
+        throw new ClientException(`No se encontró la orden de venta ${NroOrdenVenta}`);
+
+      if (cabecera[0].EstadoOrdenVentaCodigo != 'PEN' && cabecera[0].EstadoOrdenVentaCodigo != 'FIN' && cabecera[0].EstadoOrdenVentaCodigo != 'AFA')
+        throw new ClientException(`No se puede cambiar el estado de la orden de venta`);
+
+      if (cabecera[0].EstadoOrdenVentaCodigo == EstadoOrdenVentaCodigo)
+        throw new ClientException(`La orden ya posee el estado indicado`);
+
+
+      // Los comprobantes de la orden: el nuevo se suma a los que ya tenga
+      const comprobantesActuales = await queryRunner.query(`
+        SELECT ComprobanteNro, ComprobanteTipoCodigo FROM Comprobante WHERE NroOrdenVenta = @0
+      `, [NroOrdenVenta]);
+
+      if (comprobantesActuales.length)
+        throw new ClientException(`Ya tiene comprobantes, no se puede cambiar el estado`);
+
+
+      // AFA/FAC: sin ítems incompletos
+      if (EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_FACTURADA || EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR) {
+        const [detalle] = await queryRunner.query(`
+              SELECT COUNT(*) AS Incompletos FROM ItemOrdenVenta
+              WHERE NroOrdenVenta = @0 AND ( 
+                ISNULL(Cantidad,0) = 0 OR 
+                ISNULL(ImporteUnitario,0) = 0 OR 
+                ISNULL(Bonificacion,0) >100 OR 
+                ISNULL(Bonificacion,0) <0
+              )
+            `, [NroOrdenVenta]);
+
+        if (detalle.Incompletos)
+          throw new ClientException(`No se puede facturar la orden ${NroOrdenVenta}: hay ítems sin cantidad o sin importe unitario`);
+
+        // Coincidencia solo al pasar a AFA
+        await this.validarImportesVigentes(queryRunner, NroOrdenVenta,
+          EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR);
+      }
+
+      await queryRunner.query(`
+            UPDATE OrdenVenta
+            SET EstadoOrdenVentaCodigo = @1, AudFechaMod = @2, AudUsuarioMod = @3, AudIpMod = @4
+            WHERE NroOrdenVenta = @0
+          `, [NroOrdenVenta, EstadoOrdenVentaCodigo, ahora, usuario, ip]);
+
+      return this.jsonRes({}, res);
     } catch (error) {
       await this.rollbackTransaction(queryRunner);
       return next(error);

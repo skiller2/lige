@@ -327,6 +327,16 @@ export class OrdenVentaFormComponent {
 
   async load(NroOrdenVenta: number) {
     const ordenVenta = await firstValueFrom(this.apiService.getOrdenVenta(NroOrdenVenta))
+
+    const ordenEnOV = ordenVenta.TotalHoraA  + ordenVenta.TotalHoraB 
+    const total = ordenVenta.totalHorasN
+
+
+    this.porcentajeHoras.set(ordenEnOV * 100 / total)
+
+
+
+
     this.ordenVenta.update(m => ({ ...m, ...ordenVenta }))
     if (this.ordenVenta().items.length == 0)
       this.addItem()
@@ -404,7 +414,7 @@ export class OrdenVentaFormComponent {
   })
 
   auditoria = signal<any>(null)
-
+  porcentajeHoras  = signal<number>(0)
   // Se pide al abrir el popover: así muestra la última modificación, aunque se acabe de guardar
   async loadAuditoria() {
     // Se limpia para que no se vea la auditoría de la orden abierta antes

@@ -23,6 +23,14 @@ export class OrdenVentaDrawerComponent {
   cabecera = signal<any>({})
   ordenVentaSeleccionada = signal<number>(0)
 
+  porcentajeHoras = computed(() => {
+    const c = this.cabecera()
+    const ordenEnOV = (c.TotalHoraA ?? 0) + (c.TotalHoraB ?? 0)
+    const total = c?.totalHorasN
+    if (!total) return 0
+    return ordenEnOV * 100 / total
+  })
+
   private apiService = inject(ApiService)
   private ordenVentaForm = viewChild.required<OrdenVentaFormComponent>('ordenVentaForm')
 
@@ -39,7 +47,7 @@ export class OrdenVentaDrawerComponent {
 
 
       if (this.ordenVentaSeleccionada() <= 0) {
-        if (this.cabecera().Ordenes.length)
+        if (this.cabecera().Ordenes?.length)
           this.ordenVentaSeleccionada.set(this.cabecera().Ordenes[0].NroOrdenVenta)
         else if (this.cabecera().NroOrdenVentaBase > 0)
           this.ordenVentaSeleccionada.set(-1) //Fuerzo Alta Nueva.  Si -2 entonces al entrar y salir graba orden desde plantilla
@@ -91,8 +99,20 @@ export class OrdenVentaDrawerComponent {
     }
   }
 
-  async cambioEstado(Estado:string){
-    
+  async cambioEstado(EstadoOrdenVentaCodigo:string){
+    const NroOrdenVenta = this.ordenVentaSeleccionada()
+    await this.ordenVentaForm().save()
+    await firstValueFrom(this.apiService.setOrdenVentaEstado(NroOrdenVenta,EstadoOrdenVentaCodigo))
+
+    const anio = this.anio()
+    const mes = this.mes()
+    const ClienteId = this.ClienteId()
+    const ClienteElementoDependienteId = this.ClienteElementoDependienteId()
+    const visible = this.visible()
+    if (ClienteId > 0 && ClienteElementoDependienteId > 0 && anio > 0 && mes > 0 && visible)
+      await this.getCabecera(ClienteId, ClienteElementoDependienteId, anio, mes)
+      this.ordenVentaSeleccionada.set(0)
+      setTimeout(() => { this.ordenVentaSeleccionada.set(NroOrdenVenta) }, 1);
   }
 
 }
