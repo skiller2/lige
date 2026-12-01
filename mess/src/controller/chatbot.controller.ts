@@ -657,8 +657,8 @@ export class ChatBotController extends BaseController {
                 output = await asistenciaController.getObjetivosSugeridos(personalId, args?.Latitud, args?.Longitud)
                 break;
               case 'getUbicacion': {
-                const ubicacionMsg = [...botServer.iaHistorial[chatId].msgs].reverse().find(m => m.data?.location?.coords)?.data.location
-                output = { latitud: ubicacionMsg?.coords?.latitude ?? null, longitud: ubicacionMsg?.coords?.longitude ?? null }
+                const ubicacionMsg = [...botServer.iaHistorial[chatId].msgs].reverse().find(m => m.data?.location?.latitude != null)?.data.location
+                output = { latitud: ubicacionMsg?.latitude ?? null, longitud: ubicacionMsg?.longitude ?? null }
                 break;
               }
               case 'getVerificacionFacial': {
@@ -773,8 +773,8 @@ export class ChatBotController extends BaseController {
     const data = Object(req.body.data)
     let resultado = null
     try {
-      this.setChatOrigin(chatId, ChatOrigin.WEB)
       resultado = await this.chatAgentProcess(chatId, message, data, ChatRole.USER)
+      this.setChatOrigin(chatId, ChatOrigin.WEB)
       resultado.nuevos.forEach(m => m.sendIt = true)
 
     } catch (e) {

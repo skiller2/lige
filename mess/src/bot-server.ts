@@ -424,8 +424,8 @@ export class BotServer {
               data = { location: { latitude, longitude, ctx } }
               message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
-            chatBotController.setChatOrigin(ctx.from, ChatOrigin.MENSAJERIA)
             const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, ChatRole.USER)
+            chatBotController.setChatOrigin(ctx.from, ChatOrigin.MENSAJERIA)
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
             //for (const m of nuevos.filter(m => m.role === ChatRole.ASSISTANT && m.debug == false)) {
