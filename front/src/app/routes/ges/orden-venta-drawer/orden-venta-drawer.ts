@@ -92,7 +92,19 @@ export class OrdenVentaDrawerComponent {
   }
 
   async cambioEstado(EstadoOrdenVentaCodigo:string){
-      await firstValueFrom(this.apiService.setOrdenVentaEstado(this.ordenVentaSeleccionada(),EstadoOrdenVentaCodigo))
+    const NroOrdenVenta = this.ordenVentaSeleccionada()
+    await this.ordenVentaForm().save()
+    await firstValueFrom(this.apiService.setOrdenVentaEstado(NroOrdenVenta,EstadoOrdenVentaCodigo))
+
+    const anio = this.anio()
+    const mes = this.mes()
+    const ClienteId = this.ClienteId()
+    const ClienteElementoDependienteId = this.ClienteElementoDependienteId()
+    const visible = this.visible()
+    if (ClienteId > 0 && ClienteElementoDependienteId > 0 && anio > 0 && mes > 0 && visible)
+      await this.getCabecera(ClienteId, ClienteElementoDependienteId, anio, mes)
+      this.ordenVentaSeleccionada.set(0)
+      setTimeout(() => { this.ordenVentaSeleccionada.set(NroOrdenVenta) }, 1);
   }
 
 }

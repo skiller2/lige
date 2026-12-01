@@ -5,9 +5,9 @@
     <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
       <span>{{ titulo() }}</span>
       <span>
-        <button nz-button nzType="default" nz-popconfirm nzPopconfirmTitle="Está seguro que quiere cambiar el estado?" (nzOnConfirm)="cambioEstado('AFA')">A Facturar</button>
-        <button nz-button  nzType="default" nz-popconfirm nzPopconfirmTitle="Está seguro que quiere cambiar el estado?" (nzOnConfirm)="cambioEstado('PEN')">Pendiente</button>
-        <button nz-button  nzType="default" nz-popconfirm nzPopconfirmTitle="Está seguro que quiere cambiar el estado?" (nzOnConfirm)="cambioEstado('FIN')">Finalizado</button>
+        <button nz-button nzType="default" nz-popconfirm nzPopconfirmTitle="Cambio estado a Facturar?" (nzOnConfirm)="cambioEstado('AFA')">A Facturar</button>
+        <button nz-button  nzType="default" nz-popconfirm nzPopconfirmTitle="Cambio estado a Pendiente?" (nzOnConfirm)="cambioEstado('PEN')">Pendiente</button>
+        <button nz-button  nzType="default" nz-popconfirm nzPopconfirmTitle="Cambio estado a Finalizado?" (nzOnConfirm)="cambioEstado('FIN')">Finalizado</button>
       </span>
     </div>
   </ng-template>
