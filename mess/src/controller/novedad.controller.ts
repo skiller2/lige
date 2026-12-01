@@ -25,12 +25,13 @@ export class NovedadController extends BaseController {
     const supervisor = responsables.find(r => r.ord == 3)
     const msg = `Se a registrado una novedad en el objetivo ${(novedad.ClienteId && novedad.ClienteElementoDependienteId) ? (novedad.ClienteId + '/' + novedad.ClienteElementoDependienteId) : 's/d'} ${novedad.DesObjetivo ?? ''}`
 
-    // Sin supervisor asignado no hay a quién avisar
-    if (!supervisor?.GrupoActividadId) return
+    // En prueba el aviso va al PersonalId de PERSONALID_TEST
+    const PersonalId = process.env.PERSONALID_TEST ? Number(process.env.PERSONALID_TEST) : supervisor?.GrupoActividadId
+    // Sin destinatario no hay a quién avisar
+    if (!PersonalId) return
 
     const queryRunner = await dbServer.connection(usuario);
     try {
-      const PersonalId = supervisor.GrupoActividadId
       const result = await queryRunner.query(`SELECT tel.Telefono FROM BotRegTelefonoPersonal tel WHERE tel.PersonalId = @0 `, [PersonalId])
       if (result.length > 0)
         ChatBotController.enqueBotMsg(PersonalId, msg, `NOVEDAD${novedad.novedadId}`, usuario, '127.0.0.1')

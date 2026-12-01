@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import * as CryptoJS from 'crypto-js';
 import { botServer, dbServer } from "../index.ts";
 import { chatBotController } from "./controller.module.ts";
+import { ChatRole } from "./chat.role.enum.ts";
 
 // Mensaje con el que se dispara la IA cuando la persona termina la validación de identidad en la web
 const MENSAJE_IDENTIDAD_VALIDADA = 'La persona completó la validación de identidad en la web. Consultá getPersonaState y pedile el código de verificación.'
@@ -355,7 +356,8 @@ export class PersonalController extends BaseController {
       await queryRunner.commitTransaction()
 
       if (process.env.ENABLE_WHATSAPP_IA === 'true') {
-        await chatBotController.chatAgentProcess(telNro, MENSAJE_IDENTIDAD_VALIDADA, {}, 'Interno')
+        //si la IA falla, el código ya está guardado y la web lo muestra igual
+        chatBotController.chatAgentProcess(telNro, MENSAJE_IDENTIDAD_VALIDADA, {}, ChatRole.USER).catch(e => console.error(`[IA][${telNro}] Aviso de identidad validada falló: ${e?.message}`))
       } else
         botServer.runFlow(telNro, 'REGISTRO_FINAL')
 

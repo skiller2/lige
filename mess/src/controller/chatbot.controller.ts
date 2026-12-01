@@ -632,7 +632,7 @@ export class ChatBotController extends BaseController {
                 }
                 const NovedadCodigo = await novedadController.addNovedad(novedad, chatId, personalId, queryRunner)
                 // Aviso al supervisor
-                // await novedadController.sendMsgResponsable({ ...novedad, novedadId: NovedadCodigo }).catch(e => console.error(`[IA][${chatId}] sendMsgResponsable falló: ${e?.message}`))
+                await novedadController.sendMsgResponsable({ ...novedad, novedadId: NovedadCodigo }).catch(e => console.error(`[IA][${chatId}] sendMsgResponsable falló: ${e?.message}`))
                 output = { NovedadCodigo }
                 break;
               }
