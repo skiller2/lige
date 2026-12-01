@@ -1,5 +1,16 @@
 <nz-drawer [nzClosable]="true" [nzVisible]="visible()" [nzOffsetX]="0" [nzPlacement]="placement" [nzWidth]="1200"
-  [nzTitle]="titulo()" (nzOnClose)="cerrar()">
+  [nzTitle]="titleTpl" (nzOnClose)="cerrar()">
+
+  <ng-template #titleTpl>
+    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+      <span>{{ titulo() }}</span>
+      <span>
+        <button nz-button nzType="default" nz-popconfirm nzPopconfirmTitle="Está seguro que quiere cambiar el estado?" (nzOnConfirm)="cambioEstado('AFA')">A Facturar</button>
+        <button nz-button  nzType="default" nz-popconfirm nzPopconfirmTitle="Está seguro que quiere cambiar el estado?" (nzOnConfirm)="cambioEstado('PEN')">Pendiente</button>
+        <button nz-button  nzType="default" nz-popconfirm nzPopconfirmTitle="Está seguro que quiere cambiar el estado?" (nzOnConfirm)="cambioEstado('FIN')">Finalizado</button>
+      </span>
+    </div>
+  </ng-template>
   
   
   

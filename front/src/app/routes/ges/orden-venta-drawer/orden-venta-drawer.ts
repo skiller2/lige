@@ -91,4 +91,8 @@ export class OrdenVentaDrawerComponent {
     }
   }
 
+  async cambioEstado(Estado:string){
+    
+  }
+
 }
