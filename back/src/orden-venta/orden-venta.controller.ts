@@ -255,7 +255,7 @@ const columnasGrillaOrdenes: any[] = [
   },
   {
     id: "DiferenciaHoras",
-    name: "Diferencia",
+    name: "Diferencia Horas",
     field: "DiferenciaHoras",
     fieldName: "DiferenciaHoras",
     type: "number",
