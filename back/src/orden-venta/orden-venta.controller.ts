@@ -483,6 +483,15 @@ export class OrdenVentaController extends BaseController {
 
     try {
       const ordenDs = await this.getOrdenVentaQuery(queryRunner, NroOrdenVenta)
+      const ClienteId = ordenDs.ClienteId
+      const ClienteElementoDependienteId = ordenDs.ClienteElementoDependienteId
+      const anio = ordenDs.PeriodoAnio
+      const mes = ordenDs.PeriodoMes
+      const gh = await this.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
+
+      ordenDs.TotalHoraA = gh.TotalHoraA,
+        ordenDs.TotalHoraB = gh.TotalHoraB,
+        ordenDs.totalHorasN = gh.totalHorasN
       this.jsonRes(ordenDs, res);
 
     } catch (error) {
@@ -690,6 +699,32 @@ export class OrdenVentaController extends BaseController {
       throw new ClientException(fieldErrors.map(error => error.message), { fieldErrors });
   }
 
+  async getHorasGenerales(queryRunner: QueryRunner, ClienteId: number, ClienteElementoDependienteId, anio: number, mes: number) {
+    const horasA = await queryRunner.query(
+      `SELECT SUM(itm.Cantidad) TotalHoraA FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSF' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+    const horasB = await queryRunner.query(
+      `SELECT SUM(itm.Cantidad) TotalHoraB FROM ItemOrdenVenta itm
+          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
+          WHERE itm.ProductoCodigo='SSFB' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
+          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
+       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
+
+
+    const result = await AsistenciaController.getObjetivoAsistencia(anio, mes, [`clidep.ClienteId = ${ClienteId} AND clidep.ClienteElementoDependienteId = ${ClienteElementoDependienteId}`], queryRunner)
+
+    const totalHorasN = result.asistencia.map(row => { return (row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras == 'N') ? row.totalhorascalc : 0 }).reduce((prev, curr) => prev + curr, 0)
+
+    return {
+      TotalHoraA: horasA[0].TotalHoraA ? horasA[0].TotalHoraA : 0,
+      TotalHoraB: horasB[0].TotalHoraB ? horasB[0].TotalHoraB : 0,
+      totalHorasN: totalHorasN | 0
+    }
+  }
 
   async getCabecera(req: Request, res: Response, next: NextFunction) {
     const ClienteElementoDependienteId = Number(req.params.ClienteElementoDependienteId);
@@ -701,37 +736,15 @@ export class OrdenVentaController extends BaseController {
     try {
       const ordenes = await OrdenVentaController.getOrdenesVentaPeriodo(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
       const NroOrdenVentaBase = await OrdenVentaController.getOrdenVentaBase(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
-
-
-      const horasA = await queryRunner.query(
-        `SELECT SUM(itm.Cantidad) TotalHoraA FROM ItemOrdenVenta itm
-          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
-          WHERE itm.ProductoCodigo='SSF' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
-          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
-       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
-
-      const horasB = await queryRunner.query(
-        `SELECT SUM(itm.Cantidad) TotalHoraB FROM ItemOrdenVenta itm
-          JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
-          WHERE itm.ProductoCodigo='SSFB' AND ov.EstadoOrdenVentaCodigo <> 'CAN' AND
-          ov.ClienteId = @0 AND ov.ClienteElementoDependienteId=@3 AND ov.PeriodoAnio=@1 AND ov.PeriodoMes =@2
-       `, [ClienteId, anio, mes, ClienteElementoDependienteId])
-
-
-      const result = await AsistenciaController.getObjetivoAsistencia(anio, mes, [`clidep.ClienteId = ${ClienteId} AND clidep.ClienteElementoDependienteId = ${ClienteElementoDependienteId}`], queryRunner)
-
-      const totalHorasN = result.asistencia.map(row => { return (row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras == 'N') ? row.totalhorascalc : 0 }).reduce((prev, curr) => prev + curr, 0)
-
-
-
+      const gh = await this.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
 
       this.jsonRes(
         {
           Ordenes: ordenes,
           NroOrdenVentaBase: NroOrdenVentaBase,
-          TotalHoraA:horasA[0].TotalHoraA,
-          TotalHoraB:horasB[0].TotalHoraB,
-          totalHorasN
+          TotalHoraA: gh.TotalHoraA,
+          TotalHoraB: gh.TotalHoraB,
+          totalHorasN: gh.totalHorasN
         },
         res
       );
@@ -1337,7 +1350,7 @@ export class OrdenVentaController extends BaseController {
 
         // Coincidencia solo al pasar a AFA
         await this.validarImportesVigentes(queryRunner, NroOrdenVenta,
-          EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR );
+          EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR);
       }
 
       await queryRunner.query(`
