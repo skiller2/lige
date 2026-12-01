@@ -31,6 +31,7 @@ import { ClientException } from "./controller/base.controller.ts";
 import { ModelArtsClient } from "./modelarts-client.ts";
 import { chatBotController } from "./controller/controller.module.ts";
 import { ChatOrigin } from "./controller/chat.origin.enum.ts";
+import { ChatRole } from "./controller/chat.role.enum.ts";
 import { FileUploadController } from "./controller/file-upload.controller.ts";
 
 
@@ -250,7 +251,7 @@ export class BotServer {
 
     const response = await this.servicioIA.chat({
       model: process.env.MODEL,
-      messages: [{ role: "user", content: "Buenos dias" }],
+      messages: [{ role: ChatRole.USER, content: "Buenos dias" }],
       stream: true,
     });
 
@@ -314,7 +315,7 @@ export class BotServer {
         continue;
       }
       if (now - data.timestamp > IA_HISTORIAL_TIMEOUT_MS && !data.finished) {
-        this.iaHistorial[chatId].msgs.push({ role: "assistant", content: "Sesion cerrada por inactividad. Por favor, inicie nuevamente la conversación." });
+        this.iaHistorial[chatId].msgs.push({ role: ChatRole.ASSISTANT, content: "Sesion cerrada por inactividad. Por favor, inicie nuevamente la conversación." });
         this.iaHistorial[chatId].finished = true;
       }
     }
@@ -340,7 +341,7 @@ export class BotServer {
     for (const [chatId, data] of Object.entries(this.iaHistorial)) {
       if (!data?.msgs || !Array.isArray(data.msgs) || data.origen!=ChatOrigin.MENSAJERIA) continue;
       for (const m of data.msgs) {
-        if (m.role !== 'assistant') continue;
+        if (m.role !== ChatRole.ASSISTANT) continue;
         if (m.sendIt != null && m.sendIt !== false) continue;
         try {
           await this.adapterProvider.sendMessage(chatId, m.content, {})
@@ -427,7 +428,7 @@ export class BotServer {
             const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, 'user')
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
-            //for (const m of nuevos.filter(m => m.role === 'assistant' && m.debug == false)) {
+            //for (const m of nuevos.filter(m => m.role === ChatRole.ASSISTANT && m.debug == false)) {
             //  await this.adapterProvider.sendMessage(ctx.from, m.content, {})
             //}
             //nuevos.forEach(m => m.sendIt = true)

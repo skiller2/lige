@@ -7,6 +7,7 @@ import { documentosController, personalController, novedadController, objetivoCo
 import { PersonalController } from "./personal.controller.ts";
 import { DocumentosController } from "./documentos.controller.ts";
 import { ChatOrigin } from "./chat.origin.enum.ts";
+import { ChatRole } from "./chat.role.enum.ts";
 import type { QueryRunner } from "typeorm";
 
 export class ChatBotController extends BaseController {
@@ -441,9 +442,9 @@ export class ChatBotController extends BaseController {
       if (!botServer.iaHistorial[chatId]?.msgs?.length || botServer.iaHistorial[chatId]?.finished) {
         const agent = await this.getChatBotAgent(queryRunner, 'AUTH')
         botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', debug: true }
-        botServer.iaHistorial[chatId].msgs.push({ id: 0, role: "system", content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
+        botServer.iaHistorial[chatId].msgs.push({ id: 0, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
       }
-      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: 'user', content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: false });
+      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.USER, content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: false });
       botServer.iaHistorial[chatId].timestamp = Date.now()
 
       // Ubicación compartida (WhatsApp o simulada desde el chat): la usan las funciones de asistencia
@@ -734,7 +735,7 @@ export class ChatBotController extends BaseController {
             const outputJson = JSON.stringify(output)
 
             botServer.iaHistorial[chatId].msgs.push({
-              id: botServer.iaHistorial[chatId].msgs.length, role: "tool", content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true
+              id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true
             });
 
             if (tool.function.name == 'transferirAgente' && (output as any)?.ChatBotPromptCodigo) {
@@ -742,8 +743,8 @@ export class ChatBotController extends BaseController {
               botServer.iaHistorial[chatId].prompt = (output as any)?.Prompt ?? ''
               botServer.iaHistorial[chatId].agent = (output as any)?.ChatBotPromptCodigo ?? ''
 
-              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: "system", content: botServer.iaHistorial[chatId].prompt, agent: botServer.iaHistorial[chatId].agent, debug: true });
-              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: "user", content: message, debug: true, agent: botServer.iaHistorial[chatId].agent })
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, agent: botServer.iaHistorial[chatId].agent, debug: true });
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.USER, content: message, debug: true, agent: botServer.iaHistorial[chatId].agent })
             }
             botServer.iaHistorial[chatId].timestamp = Date.now()
 
@@ -757,7 +758,7 @@ export class ChatBotController extends BaseController {
 
       const mensaje = err instanceof Error ? err.message : String(err)
       //const mensaje = 'Ups, hubo un error procesando.  Reintente en unos minutos'
-      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: "system", content: mensaje, agent: botServer.iaHistorial[chatId].agent, debug: true });
+      botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.SYSTEM, content: mensaje, agent: botServer.iaHistorial[chatId].agent, debug: true });
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
       throw new ClientException(mensaje, nuevos)
 
