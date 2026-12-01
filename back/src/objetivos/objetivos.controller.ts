@@ -1773,6 +1773,12 @@ outer APPLY (SELECT
             const efectosRelacionados = await queryRunner.query(`Select EfectoId, EfectoEfectoIndividualId from StockReal WHERE ObjetivoId = @0`, [Number(ObjetivoId)])
             if (efectosRelacionados.length > 0) errores.push(`- Efectos relacionados: ${efectosRelacionados.length}`)
 
+            // Cualquier orden de venta, sin importar el estado, impide eliminar el objetivo
+            const ordenesVenta = await queryRunner.query(`SELECT NroOrdenVenta FROM OrdenVenta WHERE ClienteId = @0 AND ClienteElementoDependienteId = @1`, [Number(ClienteId), Number(ClienteElementoDependienteId)])
+            const nrosOrdenVenta = ordenesVenta.map(orden => orden.NroOrdenVenta).join(', ')
+
+            if (ordenesVenta.length > 0) errores.push(`- Órdenes de venta: ${ordenesVenta.length} (${nrosOrdenVenta})`)
+
             if (errores.length > 0) {
                 errores.unshift('No se puede eliminar el objetivo por los siguientes motivos:')
                 throw new ClientException(errores)
@@ -1818,8 +1824,15 @@ outer APPLY (SELECT
     }
 
     private async deleteClienteElementoDependienteDomicilioQuery(queryRunner: any, ClienteId: number, ClienteElementoDependienteId: number) {
+        // Se guardan los domicilios antes de borrar el nexo, que es lo que los relaciona con el objetivo
+        const domicilios = await queryRunner.query(`SELECT DomicilioId FROM NexoDomicilio WHERE ClienteId = @0 AND ClienteElementoDependienteId = @1`, [ClienteId, ClienteElementoDependienteId])
+
         await queryRunner.query(`DELETE FROM NexoDomicilio WHERE ClienteId = @0 AND ClienteElementoDependienteId = @1`, [ClienteId, ClienteElementoDependienteId])
-        await queryRunner.query(`DELETE dom FROM Domicilio dom  JOIN NexoDomicilio nex ON nex.DomicilioId=dom.DomicilioId AND nex.ClienteId=@0 AND nex.ClienteElementoDependienteId = @1`, [ClienteId, ClienteElementoDependienteId])
+
+        // Mismo criterio que clientes: no borra un domicilio que siga usando otro nexo
+        for (const { DomicilioId } of domicilios) {
+            await queryRunner.query(`DELETE FROM Domicilio WHERE DomicilioId = @0 AND NOT EXISTS (SELECT 1 FROM NexoDomicilio WHERE DomicilioId = @0)`, [DomicilioId])
+        }
     }
 
     private async deleteClienteElementoDependienteContratoQuery(queryRunner: any, ClienteId: number, ClienteElementoDependienteId: number) {
