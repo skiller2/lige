@@ -147,7 +147,7 @@ const columnasGrillaOrdenes: any[] = [
     field: "Detalle",
     fieldName: "det.Detalle",
     type: "string",
-    sortable: false,
+    sortable: true,
     hidden: false,
     searchHidden: true,
     editable: false,
@@ -173,7 +173,7 @@ const columnasGrillaOrdenes: any[] = [
       fieldName: "gaobj.GrupoActividadId",
       type: "string",
       searchComponent: "inputForGrupoActividadSearch",
-      sortable: false,
+      sortable: true,
       hidden: false,
       searchHidden: false
     },
@@ -183,7 +183,7 @@ const columnasGrillaOrdenes: any[] = [
     field: "GrupoActividadNumero",
     fieldName: "ga.GrupoActividadNumero",
     type: "string",
-    sortable: false,
+    sortable: true,
     hidden: true,
     searchHidden: true
   },
