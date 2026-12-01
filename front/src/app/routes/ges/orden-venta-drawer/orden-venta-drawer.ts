@@ -26,9 +26,7 @@ export class OrdenVentaDrawerComponent {
   porcentajeHoras = computed(() => {
     const c = this.cabecera()
     const ordenEnOV = (c.TotalHoraA ?? 0) + (c.TotalHoraB ?? 0)
-    const total = c?.totalHorasN
-    if (!total) return 0
-    return ordenEnOV * 100 / total
+    return (c.totalHoras)? ordenEnOV * 100 / c.totalHoras:0
   })
 
   private apiService = inject(ApiService)

@@ -329,13 +329,8 @@ export class OrdenVentaFormComponent {
     const ordenVenta = await firstValueFrom(this.apiService.getOrdenVenta(NroOrdenVenta))
 
     const ordenEnOV = ordenVenta.TotalHoraA  + ordenVenta.TotalHoraB 
-    const total = ordenVenta.totalHorasN
-
-
-    this.porcentajeHoras.set(ordenEnOV * 100 / total)
-
-
-
+    const total = ordenVenta.totalHoras
+    this.porcentajeHoras.set(total?ordenEnOV * 100 / total:0)
 
     this.ordenVenta.update(m => ({ ...m, ...ordenVenta }))
     if (this.ordenVenta().items.length == 0)

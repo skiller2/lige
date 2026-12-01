@@ -25,8 +25,14 @@
       </nz-select>
 
     </nz-form-control>
-    <nz-form-control>
-        <span [style.color]="porcentajeHoras() < 90 ? 'red' : 'green'">Horas en Orden de venta {{porcentajeHoras() |
+
+
+
+
+    
+    <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="8">
+        <span class="ant-input" [style.color]="porcentajeHoras() < 90 ? 'red' : 'green'" nz-popover
+            nzPopoverContent="Total de horas trabajadas * 100 / Total de horas en órdenes de venta para el objetivo y período"  >Horas en Orden de venta {{porcentajeHoras() |
           number:'1.2-2'}}%</span>
     </nz-form-control>
   </nz-form-item>

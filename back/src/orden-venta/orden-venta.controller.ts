@@ -504,11 +504,12 @@ export class OrdenVentaController extends BaseController {
       const ClienteElementoDependienteId = ordenDs.ClienteElementoDependienteId
       const anio = ordenDs.PeriodoAnio
       const mes = ordenDs.PeriodoMes
-      const gh = await this.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
+      const gh = await OrdenVentaController.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
 
       ordenDs.TotalHoraA = gh.TotalHoraA,
         ordenDs.TotalHoraB = gh.TotalHoraB,
         ordenDs.totalHorasN = gh.totalHorasN
+        ordenDs.totalHoras = gh.totalHoras
       this.jsonRes(ordenDs, res);
 
     } catch (error) {
@@ -716,7 +717,7 @@ export class OrdenVentaController extends BaseController {
       throw new ClientException(fieldErrors.map(error => error.message), { fieldErrors });
   }
 
-  async getHorasGenerales(queryRunner: QueryRunner, ClienteId: number, ClienteElementoDependienteId, anio: number, mes: number) {
+  static async getHorasGenerales(queryRunner: QueryRunner, ClienteId: number, ClienteElementoDependienteId, anio: number, mes: number) {
     const horasA = await queryRunner.query(
       `SELECT SUM(itm.Cantidad) TotalHoraA FROM ItemOrdenVenta itm
           JOIN OrdenVenta ov ON ov.NroOrdenVenta =  itm.NroOrdenVenta
@@ -755,7 +756,7 @@ export class OrdenVentaController extends BaseController {
     try {
       const ordenes = await OrdenVentaController.getOrdenesVentaPeriodo(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
       const NroOrdenVentaBase = await OrdenVentaController.getOrdenVentaBase(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes);
-      const gh = await this.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
+      const gh = await OrdenVentaController.getHorasGenerales(queryRunner, ClienteId, ClienteElementoDependienteId, anio, mes)
 
       this.jsonRes(
         {
@@ -763,7 +764,8 @@ export class OrdenVentaController extends BaseController {
           NroOrdenVentaBase: NroOrdenVentaBase,
           TotalHoraA: gh.TotalHoraA,
           TotalHoraB: gh.TotalHoraB,
-          totalHorasN: gh.totalHorasN
+          totalHorasN: gh.totalHorasN,
+          totalHoras: gh.totalHoras
         },
         res
       );
