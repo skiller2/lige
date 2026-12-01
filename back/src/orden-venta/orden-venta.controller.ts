@@ -735,11 +735,13 @@ export class OrdenVentaController extends BaseController {
     const result = await AsistenciaController.getObjetivoAsistencia(anio, mes, [`clidep.ClienteId = ${ClienteId} AND clidep.ClienteElementoDependienteId = ${ClienteElementoDependienteId}`], queryRunner)
 
     const totalHorasN = result.asistencia.map(row => { return (row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras == 'N') ? row.totalhorascalc : 0 }).reduce((prev, curr) => prev + curr, 0)
+    const totalHoras = result.asistencia.map(row => row.totalhorascalc).reduce((prev, curr) => prev + curr, 0)
 
     return {
       TotalHoraA: horasA[0].TotalHoraA ? horasA[0].TotalHoraA : 0,
       TotalHoraB: horasB[0].TotalHoraB ? horasB[0].TotalHoraB : 0,
-      totalHorasN: totalHorasN | 0
+      totalHorasN: totalHorasN | 0,
+      totalHoras: totalHoras|0
     }
   }
 
