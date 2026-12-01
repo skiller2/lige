@@ -213,6 +213,7 @@ const columnasGrillaOrdenes: any[] = [
     searchHidden: false,
     maxWidth: 160
   },
+
   // Comprobantes de la orden; el total resta las notas de crédito por Signo
   {
     id: "Comprobantes",
@@ -252,6 +253,19 @@ const columnasGrillaOrdenes: any[] = [
     maxWidth: 140
 
   },
+  {
+    id: "DiferenciaHoras",
+    name: "Diferencia",
+    field: "DiferenciaHoras",
+    fieldName: "DiferenciaHoras",
+    type: "number",
+    searchType: "numberAdvanced",
+    searchComponent: "inputForNumberAdvancedSearch",
+    sortable: true,
+    hidden: false,
+    searchHidden: false,
+  },
+
 ];
 
 export class OrdenVentaController extends BaseController {
@@ -312,7 +326,9 @@ export class OrdenVentaController extends BaseController {
           ga.GrupoActividadNumero, gaobj.GrupoActividadId,
           TRIM(ga.GrupoActividadDetalle) AS GrupoActividadDetalle,
           suc.SucursalId,
-          TRIM(suc.SucursalDescripcion) AS SucursalDescripcion
+          TRIM(suc.SucursalDescripcion) AS SucursalDescripcion,
+          ho.DiferenciaHoras
+
         FROM OrdenVenta ord
         LEFT JOIN Cliente cli ON cli.ClienteId = ord.ClienteId
         LEFT JOIN ClienteElementoDependiente eledep ON eledep.ClienteId = ord.ClienteId AND isnull(eledep.ClienteElementoDependienteId,0) = isnull(ord.ClienteElementoDependienteId,0)
@@ -331,6 +347,7 @@ export class OrdenVentaController extends BaseController {
         LEFT JOIN GrupoActividad ga ON ga.GrupoActividadId = gaobj.GrupoActividadId
         LEFT JOIN ObjetivoAsistenciaAno obja ON obja.ObjetivoId = obj.ObjetivoId AND obja.ObjetivoAsistenciaAnoAno = ord.PeriodoAnio
         LEFT JOIN ObjetivoAsistenciaAnoMes objm ON objm.ObjetivoAsistenciaAnoId  = obja.ObjetivoAsistenciaAnoId AND  objm.ObjetivoId = obja.ObjetivoId AND objm.ObjetivoAsistenciaAnoMesMes = ord.PeriodoMes
+        LEFT JOIN HorasObjetivo ho ON ho.Anio = ord.PeriodoAnio AND ho.Mes = ord.PeriodoMes AND ho.ClienteId = ord.ClienteId  AND ho.ClienteElementoDependienteId=ord.ClienteElementoDependienteId 
         -- Comprobantes de la orden, solo si está facturada; las notas de crédito tienen Signo -1 y restan
         OUTER APPLY (
           SELECT STRING_AGG(CONCAT(TRIM(com.ComprobanteTipoCodigo),' Nro:',TRIM(com.ComprobanteNro),' ($',FORMAT(com.ImporteTotal,'N2','es-AR'),')'), '; ') AS Comprobantes,
