@@ -980,7 +980,7 @@ LEFT JOIN ClienteFacturacion fac
             // Sin órdenes de venta, los precios del producto se borran junto con él
             await queryRunner.query(`DELETE FROM ProductoPrecio WHERE ProductoCodigo = @0`, [ProductoCodigo]);
             await queryRunner.query(`DELETE FROM Producto WHERE ProductoCodigo = @0`, [ProductoCodigo]);
-            throw new ClientException('test: delete OK, se hace rollback');
+            //
             await queryRunner.commitTransaction();
             this.jsonRes({}, res, 'Registro eliminado exitoso');
         } catch (error) {
