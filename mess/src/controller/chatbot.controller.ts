@@ -6,6 +6,7 @@ import { botServer, dbServer } from "../index.ts";
 import { documentosController, personalController, novedadController, objetivoController, asistenciaController } from "./controller.module.ts";
 import { PersonalController } from "./personal.controller.ts";
 import { DocumentosController } from "./documentos.controller.ts";
+import { ChatOrigin } from "./chat.origin.enum.ts";
 import type { QueryRunner } from "typeorm";
 
 export class ChatBotController extends BaseController {
@@ -417,7 +418,7 @@ export class ChatBotController extends BaseController {
     return this.jsonRes({ 'response': nuevos }, res, 'ok');
   }
 
-  setChatOrigin(chatId:string, origen:string){
+  setChatOrigin(chatId:string, origen:ChatOrigin){
     botServer.iaHistorial[chatId].origen=origen
   }
 
@@ -771,7 +772,7 @@ export class ChatBotController extends BaseController {
     const data = Object(req.body.data)
     let resultado = null
     try {
-      this.setChatOrigin(chatId,'WEB')
+      this.setChatOrigin(chatId, ChatOrigin.WEB)
       resultado = await this.chatAgentProcess(chatId, message, data, 'user')
       resultado.nuevos.forEach(m => m.sendIt = true)
 

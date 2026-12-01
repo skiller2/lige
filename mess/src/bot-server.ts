@@ -30,6 +30,7 @@ import { Ollama } from "ollama";
 import { ClientException } from "./controller/base.controller.ts";
 import { ModelArtsClient } from "./modelarts-client.ts";
 import { chatBotController } from "./controller/controller.module.ts";
+import { ChatOrigin } from "./controller/chat.origin.enum.ts";
 import { FileUploadController } from "./controller/file-upload.controller.ts";
 
 
@@ -337,7 +338,7 @@ export class BotServer {
 
   private async sendPendingIaMessages() {
     for (const [chatId, data] of Object.entries(this.iaHistorial)) {
-      if (!data?.msgs || !Array.isArray(data.msgs) || data.origen!='MENSAJERIA') continue;
+      if (!data?.msgs || !Array.isArray(data.msgs) || data.origen!=ChatOrigin.MENSAJERIA) continue;
       for (const m of data.msgs) {
         if (m.role !== 'assistant') continue;
         if (m.sendIt != null && m.sendIt !== false) continue;
@@ -422,7 +423,7 @@ export class BotServer {
               data = { location: { latitude, longitude, ctx } }
               message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
-            chatBotController.setChatOrigin(ctx.from,'MENSAJERIA')
+            chatBotController.setChatOrigin(ctx.from, ChatOrigin.MENSAJERIA)
             const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, 'user')
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
