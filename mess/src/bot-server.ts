@@ -343,6 +343,8 @@ export class BotServer {
       for (const m of data.msgs) {
         if (m.role !== ChatRole.ASSISTANT) continue;
         if (m.sendIt != null && m.sendIt !== false) continue;
+        // Pedidos de tool o mensajes sin texto: son internos, no se envían
+        if (m.tool_calls?.length || !m.content) continue;
         try {
           await this.adapterProvider.sendMessage(chatId, m.content, {})
           m.sendIt = true;
