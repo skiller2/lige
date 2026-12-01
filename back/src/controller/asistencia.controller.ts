@@ -685,14 +685,14 @@ export class AsistenciaController extends BaseController {
       // Sin ninguna orden de venta del objetivo en el período no se puede finalizar la carga
       const ordenesVenta = await queryRunner.query(`
         SELECT ord.NroOrdenVenta, TRIM(ord.EstadoOrdenVentaCodigo) EstadoOrdenVentaCodigo,
-               ohn.ObjetivoHabilitacionNecesariaId
+               ohn.ObjetivoHabilitacionNecesariaId, obj.ClienteId
         FROM Objetivo obj
         left JOIN OrdenVenta ord ON ord.ClienteId = obj.ClienteId AND ord.ClienteElementoDependienteId = ISNULL(obj.ClienteElementoDependienteId,0) and ord.PeriodoAnio = @1 AND ord.PeriodoMes = @2
         left join ObjetivoHabilitacionNecesaria ohn ON ohn.ObjetivoId = obj.ObjetivoId and ObjetivoHabilitacionNecesariaLugarHabilitacionId = 9
         WHERE obj.ObjetivoId = @0
       `, [ObjetivoId, anio, mes])
 
-      if (!ordenesVenta[0]?.NroOrdenVenta && !ordenesVenta[0]?.ObjetivoHabilitacionNecesariaId) {
+      if (!ordenesVenta[0]?.NroOrdenVenta && !ordenesVenta[0]?.ObjetivoHabilitacionNecesariaId && ordenesVenta[0]?.ClienteId != 934) { // se omite el clietne "Lince"
         throw new ClientException(`No se puede finalizar la planilla. El objetivo debe tener al menos una órden de venta cargada para el período ${anio}/${mes}`)
       }
 
