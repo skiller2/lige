@@ -12,13 +12,15 @@ import { FiltroBuilderComponent } from '../../../shared/filtro-builder/filtro-bu
 import { columnTotal, totalRecords } from "../../../shared/custom-search/custom-search"
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { SelectSearchComponent } from "../../../shared/select-search/select-search.component"
-import { Component, signal, inject, computed, resource } from '@angular/core';
+import { Component, signal, inject, computed, resource, viewChild } from '@angular/core';
 import { EditorClienteComponent } from '../../../shared/editor-cliente/editor-cliente';
 import { ProductosImportacionMasivaComponent } from '../productos-importacion-masiva/productos-importacion-masiva';
 import { Selections } from '../../../shared/schemas/filtro';
 import { PeriodoSelectComponent } from '../../../shared/periodo-select/periodo-select.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CustomFloatEditor } from '../../../shared/custom-float-grid-editor/custom-float-grid-editor.component';
+import { ProductosComponent } from '../productos/productos';
+import { ActivatedRoute } from '@angular/router';
 
 @Component({
   selector: 'app-precios-productos',
@@ -27,7 +29,8 @@ import { CustomFloatEditor } from '../../../shared/custom-float-grid-editor/cust
     ...SHARED_IMPORTS,
     CommonModule,
     FiltroBuilderComponent,
-    ProductosImportacionMasivaComponent
+    ProductosImportacionMasivaComponent,
+    ProductosComponent
   ],
   templateUrl: './precios-productos.component.html',
   styleUrl: './precios-productos.component.less'
@@ -39,6 +42,10 @@ export class PreciosProductosComponent {
   private searchService = inject(SearchService)
   private angularUtilService = inject(AngularUtilService)
   private readonly messageSrv = inject(NzMessageService);
+  private route = inject(ActivatedRoute);
+  tab = toSignal(this.route.paramMap.pipe(map(p => p.get('tab') ?? '')), { initialValue: '' })
+  // Solapa Productos: sus botones se muestran en la fila de arriba, en el lugar de los de precios
+  productos = viewChild(ProductosComponent)
   columnDefinitions: Column[] = []
   itemAddActive = false
   precioVentaId = signal<{ codigo: string }[]>([])

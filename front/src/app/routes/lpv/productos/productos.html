@@ -1,0 +1,15 @@
+<nz-card class="small-margin">
+  @if (columnsGrid(); as columnas) {
+  <!-- Los botones agregar/borrar/recargar están en la fila de arriba de precios-productos -->
+  <shared-filtro-builder #thd [fieldsToSelect]="columnas" [(options)]="listOptions" [startFilters]="startFilters()"/>
+
+  <div class="gridContainerProductos container-fluid">
+      <angular-slickgrid gridId="gridProductos" [columns]="columnas"
+      [options]="gridOptions" [dataset]="data()"
+      (onAngularGridCreated)="angularGridReady($event)"
+      (onSelectedRowsChanged)="handleSelectedRowsChanged($event)"
+      (onCellChange)="onCellChanged($event)">
+      </angular-slickgrid>
+  </div>
+  }
+</nz-card>

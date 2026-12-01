@@ -1,7 +1,7 @@
 import { BaseController, ClientException, ClientWarning } from "../controller/base.controller.ts";
 import { getConnection } from "../data-source.ts";
 import type { NextFunction, Response } from "express";
-import { filtrosToSql, isOptions, orderToSQL } from "../impuestos-afip/filtros-utils/filtros.ts";
+import { filtrosToSql, isOptions, orderToSQL, getOptionsSINO } from "../impuestos-afip/filtros-utils/filtros.ts";
 import type { Options } from "../schemas/filtro.ts";
 import xlsx from 'node-xlsx';
 import { FileUploadController } from "../controller/file-upload.controller.ts";
@@ -102,6 +102,79 @@ export class PreciosProductosController extends BaseController {
             hidden: false,
             searchHidden: false,
             editable: true
+        },
+    ];
+
+    listaColumnasProducto: any[] = [
+        {
+            id: "id",
+            name: "id",
+            field: "id",
+            fieldName: "id",
+            type: "string",
+            sortable: false,
+            hidden: true,
+            searchHidden: true
+        },
+        {
+            id: "ProductoCodigo",
+            name: "Código",
+            field: "ProductoCodigo",
+            fieldName: "p.ProductoCodigo",
+            type: "string",
+            searchType: "string",
+            sortable: true,
+            hidden: false,
+            searchHidden: false
+        },
+        {
+            id: "Nombre",
+            name: "Nombre",
+            field: "Nombre",
+            fieldName: "p.Nombre",
+            type: "string",
+            searchType: "string",
+            sortable: true,
+            hidden: false,
+            searchHidden: false
+        },
+        {
+            id: "Descripcion",
+            name: "Descripción",
+            field: "Descripcion",
+            fieldName: "p.Descripcion",
+            type: "string",
+            searchType: "string",
+            sortable: true,
+            hidden: false,
+            searchHidden: false
+        },
+        {
+            id: "ProductoTipoCodigo",
+            name: "Tipo de Producto",
+            field: "ProductoTipoCodigo",
+            fieldName: "p.ProductoTipoCodigo",
+            type: "string",
+            formatter: 'collectionFormatter',
+            searchComponent: "inputForProductoSearch",
+            searchType: "string",
+            sortable: true,
+            hidden: false,
+            searchHidden: false
+        },
+        {
+            id: "ImporteEditableEnOV",
+            name: "Importe Editable en OV",
+            field: "ImporteEditableEnOV",
+            fieldName: "ISNULL(p.ImporteEditableEnOV, 0)",
+            type: "string",
+            formatter: 'collectionFormatter',
+            params: { collection: getOptionsSINO },
+            searchComponent: "inputForActivo",
+            searchType: "number",
+            sortable: true,
+            hidden: false,
+            searchHidden: false
         },
     ];
 
@@ -712,6 +785,213 @@ LEFT JOIN ClienteFacturacion fac
             return next(error)
         } finally {
             await queryRunner.release()
+        }
+    }
+
+    async getGridColsProducto(req, res) {
+        this.jsonRes(this.listaColumnasProducto, res);
+    }
+
+    async listProductos(req: any, res: Response, next: NextFunction) {
+        const options: Options = isOptions(req.body.options) ? req.body.options : { filtros: [], sort: null };
+        const filterSql = filtrosToSql(options.filtros, this.listaColumnasProducto);
+        const orderBy = orderToSQL(options.sort)
+        const queryRunner = await getConnection(res.locals.userName);
+
+        try {
+            const productos = await queryRunner.query(`
+                SELECT p.ProductoCodigo AS id,
+                p.ProductoCodigo,
+                p.ProductoCodigo AS ProductoCodigoOld,
+                TRIM(p.Nombre) AS Nombre,
+                TRIM(p.Descripcion) AS Descripcion,
+                p.ProductoTipoCodigo,
+                CONVERT(VARCHAR(1), ISNULL(p.ImporteEditableEnOV, 0)) AS ImporteEditableEnOV
+                FROM Producto p
+                WHERE ${filterSql}
+                ${orderBy}`)
+
+            this.jsonRes(
+                {
+                    total: productos.length,
+                    list: productos,
+                },
+                res
+            );
+
+        } catch (error) {
+            return next(error)
+        } finally {
+            await queryRunner.release()
+        }
+    }
+
+    // Un 0 es un valor válido, por eso no se evalúa por truthy
+    esVacio(valor: any): boolean { return (valor === null || valor === undefined || valor === '') }
+
+    async validateFormProducto(form: any, action: string, queryRunner: any) {
+        let error: string[] = [];
+
+        if (this.esVacio(form.ProductoCodigo)) {
+            error.push('- Código');
+        }
+        if (this.esVacio(form.Nombre)) {
+            error.push('- Nombre');
+        }
+        if (this.esVacio(form.Descripcion)) {
+            error.push('- Descripción');
+        }
+        if (this.esVacio(form.ProductoTipoCodigo)) {
+            error.push('- Tipo de Producto');
+        }
+        if (this.esVacio(form.ImporteEditableEnOV)) {
+            error.push('- Importe Editable en OV');
+        }
+
+        if (error.length) {
+            error.unshift('Deben completar los siguientes campos:');
+            throw new ClientWarning(error);
+        }
+
+        if (String(form.ProductoCodigo).length > 10) {
+            error.push('- Código (máximo 10 caracteres)');
+        }
+        if (String(form.Nombre).length > 50) {
+            error.push('- Nombre (máximo 50 caracteres)');
+        }
+        if (String(form.Descripcion).length > 255) {
+            error.push('- Descripción (máximo 255 caracteres)');
+        }
+        if (String(form.ProductoTipoCodigo).length > 3) {
+            error.push('- Tipo de Producto (máximo 3 caracteres)');
+        }
+
+        if (error.length) {
+            error.unshift('Los siguientes campos superan el largo permitido:');
+            throw new ClientWarning(error);
+        }
+
+        const tipo = await queryRunner.query(`
+            SELECT ProductoTipoCodigo FROM ProductoTipo WHERE ProductoTipoCodigo = @0
+        `, [form.ProductoTipoCodigo]);
+
+        if (!tipo.length) {
+            throw new ClientException('El tipo de producto seleccionado no existe');
+        }
+
+        // Validar que no haya duplicados
+        if (action == 'I') {
+            const existing = await queryRunner.query(`
+                SELECT ProductoCodigo FROM Producto WHERE ProductoCodigo = @0
+            `, [form.ProductoCodigo]);
+
+            if (existing.length) {
+                throw new ClientException('Ya existe un producto con ese código');
+            }
+        }
+    }
+
+    async changecellProducto(req: any, res: Response, next: NextFunction) {
+        const usuario = res.locals.userName
+        const ip = this.getRemoteAddress(req)
+        const fechaActual = new Date()
+        const queryRunner = await getConnection(res.locals.userName);
+
+        let dataResultado = {}
+        let message = ""
+
+        try {
+            await queryRunner.startTransaction();
+
+            const row = req.body;
+            const ProductoCodigoOld = row.ProductoCodigoOld
+            const ImporteEditableEnOV = Number(row.ImporteEditableEnOV) ? 1 : 0
+
+            // Si no tiene código anterior, es un nuevo registro
+            if (!ProductoCodigoOld) {
+                await this.validateFormProducto(row, 'I', queryRunner);
+
+                await queryRunner.query(`
+                    INSERT INTO Producto (
+                        ProductoCodigo,
+                        Nombre,
+                        Descripcion,
+                        ProductoTipoCodigo,
+                        ImporteEditableEnOV,
+                        AudFechaIng, AudFechaMod,
+                        AudUsuarioIng, AudUsuarioMod,
+                        AudIpIng, AudIpMod
+                    ) VALUES (@0, @1, @2, @3, @4, @5, @5, @6, @6, @7, @7)
+                `, [row.ProductoCodigo, row.Nombre, row.Descripcion, row.ProductoTipoCodigo, ImporteEditableEnOV, fechaActual, usuario, ip])
+
+                dataResultado = { action: 'I' }
+                message = "Carga de nuevo Registro exitoso"
+            } else {
+                // Es una actualización, el código no cambia
+                await this.validateFormProducto({ ...row, ProductoCodigo: ProductoCodigoOld }, 'U', queryRunner);
+
+                await queryRunner.query(`
+                    UPDATE Producto SET
+                        Nombre = @1,
+                        Descripcion = @2,
+                        ProductoTipoCodigo = @3,
+                        ImporteEditableEnOV = @4,
+                        AudFechaMod = @5,
+                        AudUsuarioMod = @6,
+                        AudIpMod = @7
+                    WHERE ProductoCodigo = @0
+                `, [ProductoCodigoOld, row.Nombre, row.Descripcion, row.ProductoTipoCodigo, ImporteEditableEnOV, fechaActual, usuario, ip])
+
+                dataResultado = { action: 'U' }
+                message = "Actualización exitosa"
+            }
+
+            await queryRunner.commitTransaction()
+            return this.jsonRes(dataResultado, res, message)
+        } catch (error) {
+            await this.rollbackTransaction(queryRunner)
+            return next(error)
+        } finally {
+            await queryRunner.release()
+        }
+    }
+
+    async deleteProducto(req: any, res: Response, next: NextFunction) {
+        const ProductoCodigo = req.params.ProductoCodigo
+
+        if (!ProductoCodigo) {
+            return next(new ClientException('El código del producto es requerido'));
+        }
+
+        const queryRunner = await getConnection(res.locals.userName);
+        try {
+            await queryRunner.startTransaction();
+
+            const itemsOrdenVenta = await queryRunner.query(`SELECT TOP 1 NroOrdenVenta FROM ItemOrdenVenta WHERE ProductoCodigo = @0`, [ProductoCodigo]);
+            if (itemsOrdenVenta.length > 0) {
+                throw new ClientException('No se puede eliminar el producto porque tiene órdenes de venta consumidas');
+            }
+
+            const facturacion = await queryRunner.query(`SELECT TOP 1 ProductoCodigo FROM Facturacion WHERE ProductoCodigo = @0`, [ProductoCodigo]);
+            if (facturacion.length > 0) {
+                throw new ClientException('No se puede eliminar el producto porque tiene facturación asociada');
+            }
+
+            const parametrosVenta = await queryRunner.query(`SELECT TOP 1 ProductoCodigo FROM ParametroVentaDetalle WHERE ProductoCodigo = @0`, [ProductoCodigo]);
+            if (parametrosVenta.length > 0) {
+                throw new ClientException('No se puede eliminar el producto porque tiene parámetros de venta asociados');
+            }
+
+            // Sin órdenes de venta, los precios del producto se borran junto con él
+            await queryRunner.query(`DELETE FROM ProductoPrecio WHERE ProductoCodigo = @0`, [ProductoCodigo]);
+            await queryRunner.query(`DELETE FROM Producto WHERE ProductoCodigo = @0`, [ProductoCodigo]);
+            await queryRunner.commitTransaction();
+            this.jsonRes({}, res, 'Registro eliminado exitoso');
+        } catch (error) {
+            await this.rollbackTransaction(queryRunner);
+            return next(error);
+        } finally {
+            await queryRunner.release();
         }
     }
 

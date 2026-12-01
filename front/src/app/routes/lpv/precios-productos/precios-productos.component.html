@@ -1,13 +1,29 @@
 <nz-card class="small-margin">
 
   <div nz-row class="fila">
-    <div class="izquierda">
+    <!-- En Productos el período no aplica: se oculta pero ocupa su lugar -->
+    <div class="izquierda" [style.visibility]="tab() == 'productos' ? 'hidden' : null">
       <nz-form-control>
         <nz-date-picker nzMode="month" [(ngModel)]="periodo" nzPlaceHolder="Periodo" (ngModelChange)="refreshList()"/>
       </nz-form-control>
     </div>
 
     <div class="derecha">
+      @if (tab() == 'productos') {
+      <nz-button-group nz-button nzButtonGroup style="text-align: right;">
+        <button nz-button nzType="default" (click)="productos()?.selectNewItemRow()" nz-tooltip nzTooltipTitle="{{ 'app.icon.add' | i18n }}">
+          <span nz-icon nzType="plus" nzTheme="outline"></span>
+        </button>
+        <button nz-button nzType="default" [disabled]="!productos()?.editProductoCodigo()"
+          nz-popconfirm nzPopconfirmTitle="¿Eliminar el producto y todos sus precios?" (nzOnConfirm)="productos()?.deleteItem()"
+          nz-tooltip nzTooltipTitle="{{ 'app.icon.delete' | i18n }}">
+          <span nz-icon nzType="delete" nzTheme="outline"></span>
+        </button>
+        <button nz-button nzType="default" (click)="productos()?.refrescar()" nz-tooltip nzTooltipTitle="{{ 'app.icon.reload' | i18n }}">
+          <span nz-icon nzType="reload" nzTheme="outline"></span>
+        </button>
+      </nz-button-group>
+      } @else {
       <nz-button-group nz-button nzButtonGroup style="text-align: right;">
           <!-- <a nz-tooltip nzTooltipTitle="{{ 'app.icon.edit' | i18n }}">
           <button nz-button nzType="default" ><span nz-icon nzType="edit" nzTheme="outline"></span></button>
@@ -26,6 +42,7 @@
         </button>
 
       </nz-button-group>
+      }
     </div>
 
   </div>
@@ -33,6 +50,10 @@
 <div nz-row class="contentStyle">
   <div nz-col nzSpan="13" class="listStyle">
     <ul nz-menu nzMode="horizontal" style="display: flex;">
+      <li nz-menu-item nzMatchRouter>
+        <span nz-icon nzType=""></span>
+        <a [routerLink]="['/', 'lpv', 'precios_productos', 'productos']">Productos</a>
+      </li>
       <li nz-menu-item nzMatchRouter>
         <span nz-icon nzType=""></span>
         <a [routerLink]="['/', 'lpv', 'precios_productos', 'precios']" (click)="refreshList()">{{ 'app.precios' | i18n }}</a>
@@ -51,6 +72,13 @@
 </div>
 
 <nz-tabs nzCentered nzLinkRouter class="hide-ant-tabs-nav"  >
+
+  <nz-tab>
+    <a nz-tab-link routerLink="/lpv/precios_productos/productos" >Productos</a>
+    <ng-template nz-tab>
+      <app-productos></app-productos>
+    </ng-template>
+  </nz-tab>
 
   <nz-tab>
     <a nz-tab-link routerLink="/lpv/precios_productos/precios" >{{ 'app.precios' | i18n }}</a>
