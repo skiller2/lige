@@ -3724,6 +3724,16 @@ export class AsistenciaController extends BaseController {
         WHERE objm.ObjetivoId = @0 AND objm.ObjetivoAsistenciaAnoMesMes = @2
     `, [ObjetivoId, anio, mes])
 
+      // Si el año quedó sin meses se borra también, para no dejarlo huérfano
+      const mesesRestantes = await queryRunner.query(`SELECT objm.ObjetivoAsistenciaAnoMesId
+        FROM ObjetivoAsistenciaAnoMes objm
+        JOIN ObjetivoAsistenciaAno obja ON obja.ObjetivoAsistenciaAnoId = objm.ObjetivoAsistenciaAnoId AND obja.ObjetivoId = objm.ObjetivoId
+        WHERE objm.ObjetivoId = @0 AND obja.ObjetivoAsistenciaAnoAno = @1
+      `, [ObjetivoId, anio])
+
+      if (mesesRestantes.length == 0)
+        await queryRunner.query(`DELETE FROM ObjetivoAsistenciaAno WHERE ObjetivoId = @0 AND ObjetivoAsistenciaAnoAno = @1`, [ObjetivoId, anio])
+
       await queryRunner.commitTransaction();
 
       this.jsonRes([], res, 'Todas las personas se eliminaron correctamente');
@@ -3796,6 +3806,15 @@ export class AsistenciaController extends BaseController {
         WHERE objm.ObjetivoId = @0 AND objm.ObjetivoAsistenciaAnoMesMes = @2
         `, [ObjetivoId, anio, mes])
 
+        // Si el año quedó sin meses se borra también, para no dejarlo huérfano
+        const mesesRestantes = await queryRunner.query(`SELECT objm.ObjetivoAsistenciaAnoMesId
+          FROM ObjetivoAsistenciaAnoMes objm
+          JOIN ObjetivoAsistenciaAno obja ON obja.ObjetivoAsistenciaAnoId = objm.ObjetivoAsistenciaAnoId AND obja.ObjetivoId = objm.ObjetivoId
+          WHERE objm.ObjetivoId = @0 AND obja.ObjetivoAsistenciaAnoAno = @1
+        `, [ObjetivoId, anio])
+
+        if (mesesRestantes.length == 0)
+          await queryRunner.query(`DELETE FROM ObjetivoAsistenciaAno WHERE ObjetivoId = @0 AND ObjetivoAsistenciaAnoAno = @1`, [ObjetivoId, anio])
       }
 
       await queryRunner.commitTransaction();

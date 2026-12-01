@@ -1779,6 +1779,51 @@ outer APPLY (SELECT
 
             if (ordenesVenta.length > 0) errores.push(`- Órdenes de venta: ${ordenesVenta.length} (${nrosOrdenVenta})`)
 
+            // Datos operativos o históricos que referencian al objetivo (FK hacia Objetivo)
+            const resultadoRelacionados = await queryRunner.query(`
+                SELECT
+                    (SELECT COUNT(*) FROM Telefonia WHERE TelefoniaObjetivoId = @0) AS Telefonos,
+                    (SELECT COUNT(*) FROM ConsumoTelefoniaAnoMesTelefonoAsignado WHERE TelefonoConsumoFacturarAObjetivoId = @0) AS ConsumosTelefonia,
+                    (SELECT COUNT(*) FROM Movimiento WHERE MovimientoObjetivoDeObjetivoId = @0 OR MovimientoObjetivoAObjetivoId = @0) AS Movimientos,
+                    (SELECT COUNT(*) FROM Stock WHERE ObjetivoId = @0) AS Stock,
+                    (SELECT COUNT(*) FROM StockInicial WHERE StockInicialObjetivoId = @0) AS StockInicial,
+                    (SELECT COUNT(*) FROM EfectoRelacionEfecto WHERE ObjetivoId = @0) AS RelacionesEfecto,
+                    (SELECT COUNT(*) FROM ProvisionDeposito WHERE ProvisionDepositoObjetivoDeObjetivoId = @0 OR ProvisionDepositoObjetivoAObjetivoId = @0) AS ProvisionesDeposito,
+                    (SELECT COUNT(*) FROM ObjetivoDescuento WHERE ObjetivoId = @0) AS Descuentos,
+                    (SELECT COUNT(*) FROM PersonalArt14 WHERE PersonalArt14ObjetivoId = @0) AS ExcepcionesArt14,
+                    (SELECT COUNT(*) FROM PersonalObjetivoPrincipal WHERE PersonalObjetivoPrincipalObjetivoId = @0) AS PersonalPrincipal,
+                    (SELECT COUNT(*) FROM DocumentoRelaciones WHERE ObjetivoId = @0) AS DocumentosRelacionados,
+                    (SELECT COUNT(*) FROM ObjetivoHabilitacion WHERE ObjetivoHabilitacionObjetivoId = @0) AS Habilitaciones,
+                    (SELECT COUNT(*) FROM ObjetivoAsistenciaAno WHERE ObjetivoId = @0) AS AsistenciaAnios,
+                    (SELECT COUNT(*) FROM ObjetivoAsistenciaAnoMes WHERE ObjetivoId = @0) AS AsistenciaMeses,
+                    (SELECT COUNT(*) FROM ObjetivoAsistenciaAnoMesPersonalAsignado WHERE ObjetivoId = @0) AS AsistenciaPersonalAsignado,
+                    (SELECT COUNT(*) FROM ObjetivoAsistenciaAnoMesPersonalDias WHERE ObjetivoId = @0) AS AsistenciaPersonalDias,
+                    (SELECT COUNT(*) FROM ObjetivoAsistenciaMesDiasPersonal WHERE ObjetivoId = @0) AS AsistenciaMesDiasPersonal
+            `, [Number(ObjetivoId)])
+            const relacionados = resultadoRelacionados[0]
+
+            if (relacionados.Telefonos > 0) errores.push(`- Teléfonos asignados: ${relacionados.Telefonos}`)
+            if (relacionados.ConsumosTelefonia > 0) errores.push(`- Consumos de telefonía facturados al objetivo: ${relacionados.ConsumosTelefonia}`)
+            if (relacionados.Movimientos > 0) errores.push(`- Movimientos de stock: ${relacionados.Movimientos}`)
+            if (relacionados.Stock > 0) errores.push(`- Stock: ${relacionados.Stock}`)
+            if (relacionados.StockInicial > 0) errores.push(`- Stock inicial: ${relacionados.StockInicial}`)
+            if (relacionados.RelacionesEfecto > 0) errores.push(`- Relaciones de efectos: ${relacionados.RelacionesEfecto}`)
+            if (relacionados.ProvisionesDeposito > 0) errores.push(`- Provisiones de depósito: ${relacionados.ProvisionesDeposito}`)
+            if (relacionados.Descuentos > 0) errores.push(`- Descuentos del objetivo: ${relacionados.Descuentos}`)
+            if (relacionados.PersonalPrincipal > 0) errores.push(`- Personal con el objetivo como principal: ${relacionados.PersonalPrincipal}`)
+            if (relacionados.DocumentosRelacionados > 0) errores.push(`- Documentos vinculados: ${relacionados.DocumentosRelacionados}`)
+            if (relacionados.Habilitaciones > 0) errores.push(`- Habilitaciones: ${relacionados.Habilitaciones}`)
+
+            // Todo lo de asistencia (planilla y excepciones Art. 14) se informa en una sola línea
+            const datosAsistencia = relacionados.AsistenciaAnios
+                + relacionados.AsistenciaMeses
+                + relacionados.AsistenciaPersonalAsignado
+                + relacionados.AsistenciaPersonalDias
+                + relacionados.AsistenciaMesDiasPersonal
+                + relacionados.ExcepcionesArt14
+
+            if (datosAsistencia > 0) errores.push(`- Hay datos de asistencia cargados: ${datosAsistencia}`)
+
             if (errores.length > 0) {
                 errores.unshift('No se puede eliminar el objetivo por los siguientes motivos:')
                 throw new ClientException(errores)
@@ -1792,8 +1837,7 @@ outer APPLY (SELECT
             await this.deleteClienteEleDepRubroQuery(queryRunner, Number(ClienteId), Number(ClienteElementoDependienteId))
             await this.deleteClienteElementoDependienteDocRequeridoQuery(queryRunner, Number(ClienteId), Number(ClienteElementoDependienteId))
             await this.deleteHabilitacionNecesariaObjetivoQuery(queryRunner, Number(ObjetivoId))
-
-            // todo: agregar eliminar datos de ObjetivoSucursal y ObjetivoDescuentoAplica
+            await this.deleteObjetivoSucursalQuery(queryRunner, Number(ObjetivoId))
 
             await this.deleteObjetivoQuery(queryRunner, Number(ObjetivoId), Number(ClienteId))
             await this.deleteClienteElementoDependienteQuery(queryRunner, Number(ClienteId), Number(ClienteElementoDependienteId))
@@ -1867,6 +1911,11 @@ outer APPLY (SELECT
     private async deleteHabilitacionNecesariaObjetivoQuery(queryRunner: any, ObjetivoId: number) {
         return await queryRunner.query(`DELETE FROM ObjetivoHabilitacionNecesaria WHERE ObjetivoId = @0`, [ObjetivoId])
     }
+
+    private async deleteObjetivoSucursalQuery(queryRunner: any, ObjetivoId: number) {
+        return await queryRunner.query(`DELETE FROM ObjetivoSucursal WHERE ObjetivoId = @0`, [ObjetivoId])
+    }
+
 
     private async deleteObjetivoDescuentoAplicaQuery(queryRunner: any, ClienteId: number, ClienteElementoDependienteId: number) {
         return await queryRunner.query(`DELETE FROM ObjetivoDescuentoAplica WHERE ClienteId = @0 AND ClienteElementoDependienteId = @1`,
