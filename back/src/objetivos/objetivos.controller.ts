@@ -1840,6 +1840,9 @@ outer APPLY (SELECT
             await this.deleteObjetivoSucursalQuery(queryRunner, Number(ObjetivoId))
 
             await this.deleteObjetivoQuery(queryRunner, Number(ObjetivoId), Number(ClienteId))
+            await this.deleteObjetivoImporteVenta(queryRunner, Number(ClienteId), Number(ClienteElementoDependienteId))
+            await this.deleteAperturaAsistenciaLog(queryRunner, Number(ClienteId), Number(ClienteElementoDependienteId))
+            
             await this.deleteClienteElementoDependienteQuery(queryRunner, Number(ClienteId), Number(ClienteElementoDependienteId))
 
             await queryRunner.commitTransaction();
@@ -1864,6 +1867,17 @@ outer APPLY (SELECT
     private async deleteClienteElementoDependienteQuery(queryRunner: any, ClienteId: number, ClienteElementoDependienteId: number) {
 
         return await queryRunner.query(`DELETE FROM ClienteElementoDependiente WHERE ClienteId = @0 AND ClienteElementoDependienteId = @1;`,
+            [ClienteId, ClienteElementoDependienteId])
+    }
+
+    private async deleteObjetivoImporteVenta(queryRunner: any, ClienteId: number, ClienteElementoDependienteId: number) {
+
+        return await queryRunner.query(`DELETE FROM ObjetivoImporteVenta WHERE ClienteId = @0 AND ClienteElementoDependienteId = @1;`,
+            [ClienteId, ClienteElementoDependienteId])
+    }
+
+    private async deleteAperturaAsistenciaLog(queryRunner: any, ClienteId: number, ClienteElementoDependienteId: number) {
+        return await queryRunner.query(`DELETE FROM AperturaAsistenciaLog WHERE ClienteId = @0 AND ClienteElementoDependienteId = @1;`,
             [ClienteId, ClienteElementoDependienteId])
     }
 
