@@ -359,8 +359,8 @@ export class BotServer {
     if (this.pendingMsgInterval) {
       clearInterval(this.pendingMsgInterval);
     }
-    this.pendingMsgInterval = setInterval(() => {
-      void this.sendPendingIaMessages();
+    this.pendingMsgInterval = setInterval(async () => {
+      await this.sendPendingIaMessages();
     }, intervalMs);
   }
 
@@ -457,7 +457,7 @@ export class BotServer {
 
       // Listener global para ver todos los webhooks de status
       this.adapterProvider.on('notice', (noticeData) => {
-
+        console.log('notice ',noticeData)
       });
     }
 
