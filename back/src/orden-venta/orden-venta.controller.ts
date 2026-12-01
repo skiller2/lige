@@ -1311,7 +1311,7 @@ export class OrdenVentaController extends BaseController {
 
         // Coincidencia solo al pasar a AFA
         await this.validarImportesVigentes(queryRunner, NroOrdenVenta,
-          EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR && EstadoOrdenVentaCodigo !== ESTADO_ORDEN_VENTA_A_FACTURAR);
+          EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_A_FACTURAR );
       }
 
       await queryRunner.query(`
