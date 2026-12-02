@@ -9,22 +9,23 @@ import { SearchService } from '../../../services/search.service';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
 import { NzTypographyModule } from 'ng-zorro-antd/typography';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { applyEach, disabled, form, FormField, required, submit } from '@angular/forms/signals';
+import { applyEach, disabled, form, FormField, readonly, required, submit } from '@angular/forms/signals';
+import { AddrSearchComponent } from '../../../shared/addr-search/addr-search'
 
 // Estado Facturado: es el único que pide número de factura
 const ESTADO_FACTURADO = 4
 
 export interface PersonalCustodia {
-    PersonalId: number
-    HorasTrabajadas: string
-    ImporteSumaFija: string
+    PersonalId: number,
+    HorasTrabajadas: string,
+    ImporteSumaFija: string,
     Importe: number | null
 }
 
 export interface VehiculoCustodia {
-    Patente: string
-    PersonalId: number
-    ImporteVehiculo: string
+    Patente: string,
+    PersonalId: number | null,
+    ImporteVehiculo: string,
     PeajeVehiculo: string
 }
 
@@ -35,9 +36,9 @@ export interface CustodiaForm {
     DescripcionRequirente: string
     Descripcion: string
     FechaInicio: Date | null
-    Origen: string
+    direccionOrigen: any
     FechaFin: Date | null
-    Destino: string
+    direccionDestino: any
     personal: PersonalCustodia[]
     vehiculos: VehiculoCustodia[]
     CantidadModulos: number | null
@@ -58,7 +59,9 @@ export interface CustodiaForm {
     templateUrl: './custodias-form.component.html',
     styleUrls: ['./custodias-form.component.less'],
     encapsulation: ViewEncapsulation.None,
-    imports: [SHARED_IMPORTS, CommonModule, FormField, PersonalSearchComponent, ClienteSearchComponent, NzAutocompleteModule, NzTypographyModule],
+    imports: [ SHARED_IMPORTS, CommonModule, FormField, 
+        PersonalSearchComponent, ClienteSearchComponent, NzAutocompleteModule, 
+        NzTypographyModule, AddrSearchComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [CurrencyPipe]
 })
@@ -80,11 +83,11 @@ export class CustodiaFormComponent {
     optionsEstadoCust = toSignal(this.searchService.getEstadoCustodia(), { initialValue: [] })
 
     private readonly defaultPersonal: PersonalCustodia = { PersonalId: 0, HorasTrabajadas: '', ImporteSumaFija: '', Importe: 0 }
-    private readonly defaultVehiculo: VehiculoCustodia = { Patente: '', PersonalId: 0, ImporteVehiculo: '', PeajeVehiculo: '' }
+    private readonly defaultVehiculo: VehiculoCustodia = { Patente: '', PersonalId: null, ImporteVehiculo: '', PeajeVehiculo: '' }
 
     private readonly defaultCustodia: CustodiaForm = {
         CustodiaCodigo: 0, Responsable: '', ClienteId: null, DescripcionRequirente: '',
-        Descripcion: '', FechaInicio: null, Origen: '', FechaFin: null, Destino: '',
+        Descripcion: '', FechaInicio: null, direccionOrigen: null, FechaFin: null, direccionDestino: null,
         personal: [structuredClone(this.defaultPersonal)],
         vehiculos: [structuredClone(this.defaultVehiculo)],
         CantidadModulos: null, ImporteModulo: '', CantidadHorasExcedente: null, ImporteHorasExcedente: '',
@@ -103,17 +106,17 @@ export class CustodiaFormComponent {
     // El resto de las reglas (pares Cant/Importe, cierre por estado) las valida el back y vuelven como fieldErrors
     readonly formCustodia = form(this.custodia, (p) => {
         disabled(p, () => this.soloLectura())
-        disabled(p.CustodiaCodigo, () => true)
-        disabled(p.Responsable, () => true)
+        readonly(p.CustodiaCodigo, () => true)
+        readonly(p.Responsable, () => true)
         // Custodia Facturada: todo deshabilitado menos el Estado
         const soloEstado = () => this.soloEstado()
         disabled(p.ClienteId, soloEstado)
         disabled(p.DescripcionRequirente, soloEstado)
         disabled(p.Descripcion, soloEstado)
         disabled(p.FechaInicio, soloEstado)
-        disabled(p.Origen, soloEstado)
+        disabled(p.direccionOrigen, soloEstado)
         disabled(p.FechaFin, soloEstado)
-        disabled(p.Destino, soloEstado)
+        disabled(p.direccionDestino, soloEstado)
         disabled(p.personal, soloEstado)
         disabled(p.vehiculos, soloEstado)
         disabled(p.CantidadModulos, soloEstado)
@@ -126,10 +129,10 @@ export class CustodiaFormComponent {
         disabled(p.NumeroFactura, soloEstado)
         disabled(p.DescripcionFacturacion, soloEstado)
         
-        required(p.ClienteId, { message: 'Cliente es requerido' })
-        required(p.FechaInicio, { message: 'Fecha Inicial es requerida' })
-        required(p.Origen, { message: 'Origen es requerido' })
-        required(p.EstadoCodigo, { message: 'Estado es requerido' })
+        required(p.ClienteId, { message: 'Cliente es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+        required(p.FechaInicio, { message: 'Fecha Inicial es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+        required(p.direccionOrigen, { message: 'direccionOrigen es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+        required(p.EstadoCodigo, { message: 'Estado es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
         required(p.NumeroFactura, { message: 'Número de Factura es requerido', when: (ctx) => ctx.valueOf(p.EstadoCodigo) == ESTADO_FACTURADO })
         applyEach(p.vehiculos, (vehiculo) => {
             required(vehiculo.PersonalId, { message: 'Dueño es requerido', when: (ctx) => !!ctx.valueOf(vehiculo.Patente) })
@@ -221,8 +224,8 @@ export class CustodiaFormComponent {
             Responsable: info.Responsable ?? '',
             DescripcionRequirente: info.DescripcionRequirente ?? '',
             Descripcion: info.Descripcion ?? '',
-            Origen: info.Origen ?? '',
-            Destino: info.Destino ?? '',
+            direccionOrigen: info.direccionOrigen ?? null,
+            direccionDestino: info.direccionDestino ?? null,
             DescripcionFacturacion: info.DescripcionFacturacion ?? '',
             FechaInicio: info.FechaInicio ? new Date(info.FechaInicio) : null,
             FechaFin: info.FechaFin ? new Date(info.FechaFin) : null,
