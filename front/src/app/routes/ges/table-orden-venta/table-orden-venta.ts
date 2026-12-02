@@ -10,6 +10,7 @@ import { columnTotal, totalRecords } from '../../../shared/custom-search/custom-
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom, map } from 'rxjs';
 import { Selections } from '../../../shared/schemas/filtro';
+import { CustomLinkComponent } from '../../../shared/custom-link/custom-link.component';
 
 // Ítems de la orden que el backend arma con FOR JSON (Producto, Cantidad, Total)
 const parseDetalle = (value: any): any[] => {
@@ -112,6 +113,12 @@ export class TableOrdenVentaComponent implements OnInit {
           diferenciaCol.exportWithFormatter = true;
         }
 
+        // Columna Objetivo: link a carga de asistencia del objetivo y período de la orden
+        const objetivoCol = cols.find((col: Column) => col.id === 'ObjetivoId');
+        if (objetivoCol) {
+          objetivoCol.asyncPostRender = this.renderAngularComponent.bind(this);
+        }
+
         return cols;
       }))
     , { initialValue: [] as Column[] })
@@ -176,5 +183,30 @@ export class TableOrdenVentaComponent implements OnInit {
     const selectedRows = e.detail.args.rows;
     const selectedData = selectedRows.map((r: any) => this.angularGrid.slickGrid.getDataItem(r).NroOrdenVenta)
     this.ordenesSeleccionadas.set(selectedData)
+  }
+
+  renderAngularComponent(cellNode: HTMLElement, row: number, dataContext: any, colDef: Column) {
+    const componentOutput = this.angularUtilService.createAngularComponent(CustomLinkComponent)
+    switch (colDef.id) {
+      case 'ObjetivoId':
+        Object.assign(componentOutput.componentRef.instance, {
+          link: '/ges/carga_asistencia',
+          params: {
+            ObjetivoId: dataContext.ObjetivoId ?? 0,
+            ClienteId: dataContext.ClienteId,
+            ClienteElementoDependienteId: dataContext.ClienteElementoDependienteId,
+            anio: dataContext.PeriodoAnio,
+            mes: dataContext.PeriodoMes
+          },
+          detail: cellNode.innerText
+        })
+
+        break;
+
+      default:
+        break;
+    }
+
+    cellNode.replaceChildren(componentOutput.domElement)
   }
 }

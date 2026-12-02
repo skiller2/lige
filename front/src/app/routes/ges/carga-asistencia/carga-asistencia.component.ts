@@ -385,27 +385,49 @@ export class CargaAsistenciaComponent {
 
     ngAfterViewInit(): void {
         const now = new Date(); //date
+        const params = this.route.snapshot.params
+        const anioUrl = Number(params['anio'])
+        const mesUrl = Number(params['mes'])
         setTimeout(() => {
-            const anio =
-                Number(localStorage.getItem('anio')) > 0
+            // Si el período viene en la URL (link desde orden de venta) se usa ese
+            const anio = (anioUrl > 0 && mesUrl > 0)
+                ? anioUrl
+                : Number(localStorage.getItem('anio')) > 0
                     ? Number(localStorage.getItem('anio'))
                     : now.getFullYear();
-            const mes =
-                Number(localStorage.getItem('mes')) > 0
+            const mes = (anioUrl > 0 && mesUrl > 0)
+                ? mesUrl
+                : Number(localStorage.getItem('mes')) > 0
                     ? Number(localStorage.getItem('mes'))
                     : now.getMonth() + 1;
 
             this.carasistForm.form.get('periodo')?.setValue(new Date(anio, mes - 1, 1))
         }, 1);
         this.settingsService.setLayout('collapsed', true)
-        const ObjetivoId = Number(this.route.snapshot.params['ObjetivoId']);
+        const ObjetivoId = Number(params['ObjetivoId']);
+        const ClienteId = Number(params['ClienteId']);
+        const ClienteElementoDependienteId = Number(params['ClienteElementoDependienteId']);
+
+        if (ObjetivoId > 0) {
+            setTimeout(() => {
+                this.carasistForm.controls['ObjetivoId'].setValue(ObjetivoId);
+            }, 1000)
+        } else if (ClienteId > 0) {
+            this.setObjetivoPorCliente(ClienteId, ClienteElementoDependienteId)
+        }
+
+
+    }
+
+    // Sin ObjetivoId en la URL: se busca el objetivo por ClienteId/ClienteElementoDependienteId
+    private async setObjetivoPorCliente(ClienteId: number, ClienteElementoDependienteId: number) {
+        const objetivos = await firstValueFrom(this.searchService.getObjetivos('Codigo', `${ClienteId}/${ClienteElementoDependienteId}`, '0'))
+        const objetivo = objetivos.find((o: any) => o.ClienteId == ClienteId && Number(o.ClienteElementoDependienteId) == Number(ClienteElementoDependienteId))
+        if (!objetivo?.ObjetivoId) return
 
         setTimeout(() => {
-            if (ObjetivoId > 0)
-                this.carasistForm.controls['ObjetivoId'].setValue(ObjetivoId);
+            this.carasistForm.controls['ObjetivoId'].setValue(objetivo.ObjetivoId);
         }, 1000)
-
-
     }
 
     onCellChanged(e: any) {
