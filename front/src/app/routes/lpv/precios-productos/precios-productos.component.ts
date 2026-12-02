@@ -11,6 +11,7 @@ import { SearchService } from '../../../../app/services/search.service';
 import { FiltroBuilderComponent } from '../../../shared/filtro-builder/filtro-builder.component';
 import { columnTotal, totalRecords } from "../../../shared/custom-search/custom-search"
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { SelectSearchComponent } from "../../../shared/select-search/select-search.component"
 import { Component, signal, inject, computed, resource, viewChild } from '@angular/core';
 import { EditorClienteComponent } from '../../../shared/editor-cliente/editor-cliente';
@@ -42,6 +43,7 @@ export class PreciosProductosComponent {
   private searchService = inject(SearchService)
   private angularUtilService = inject(AngularUtilService)
   private readonly messageSrv = inject(NzMessageService);
+  private notification = inject(NzNotificationService)
   private route = inject(ActivatedRoute);
   tab = toSignal(this.route.paramMap.pipe(map(p => p.get('tab') ?? '')), { initialValue: '' })
   // Solapa Productos: sus botones se muestran en la fila de arriba, en el lugar de los de precios
@@ -109,6 +111,12 @@ export class PreciosProductosComponent {
               col.params = {
                 complexFieldLabel: 'Cliente.fullName',
               }
+              // Ordena por Razón Social; los vacíos quedan siempre al final
+              col.sortComparer = (a: any, b: any, dir: number = 1) => {
+                if (!a?.fullName) return b?.fullName ? 1 : 0
+                if (!b?.fullName) return -1
+                return dir * a.fullName.localeCompare(b.fullName)
+              }
 
               break
             case 'PeriodoDesdeAplica':
@@ -160,11 +168,12 @@ export class PreciosProductosComponent {
       const response = await firstValueFrom(this.searchService.getListaPrecioProductos({ options: this.listOptions(), anio: this.anio(), mes: this.mes() }));
 
       //Crea una fila vacia al final de la lista
-      const newId = response.list.length + 1
+      // El id de las filas es el ProductoPrecioId: la fila nueva usa el mayor + 1 para no repetirlo
+      const newId = Math.max(0, ...response.list.map((r: any) => Number(r.id) || 0)) + 1
       response.list.push(
         {
           id: newId.toString(),
-          idTable: undefined,
+          ProductoPrecioId: null,
           ClienteFacturacionCUIT: null,
           Cliente: {},
           ProductoCodigo: '',
@@ -202,7 +211,7 @@ export class PreciosProductosComponent {
       this.angularGridEdit.slickGrid.invalidate();
 
       //Solo deja editar el importe de los productos ya creados
-      if (row.idTable?.length && column.id != 'Importe' && column.id != 'PeriodoDesdeAplica' && SlickGlobalEditorLock.cancelCurrentEdit()) {
+      if (row.ProductoPrecioId && column.id != 'Importe' && column.id != 'PeriodoDesdeAplica' && SlickGlobalEditorLock.cancelCurrentEdit()) {
         editCommand.undo();
         return
       }
@@ -221,7 +230,7 @@ export class PreciosProductosComponent {
             && !!item?.PeriodoDesdeAplica
           // && item?.Importe != null
 
-          return !item?.idTable && !rowComplete
+          return !item?.ProductoPrecioId && !rowComplete
         })
 
         if (emptyRows.length === 0) {
@@ -240,13 +249,9 @@ export class PreciosProductosComponent {
 
         const response: any = await firstValueFrom(this.apiService.onchangecellPrecioProducto(row))
 
-        if (response?.data?.action === 'I' && !row.idTable?.length) {
-          // Nuevo registro - asignar idTable desde backend
-          row.idTable = response?.data?.idTable || row.id
-          this.angularGridEdit.gridService.updateItemById(row.id, row)
-        } else if (response?.data?.action === 'U') {
-          // Actualización exitosa - mantener idTable desde backend
-          row.idTable = response?.data?.idTable || row.idTable
+        if (response?.data?.action === 'I' && !row.ProductoPrecioId) {
+          // Nuevo registro - asignar ProductoPrecioId desde backend
+          row.ProductoPrecioId = response.data.ProductoPrecioId
           this.angularGridEdit.gridService.updateItemById(row.id, row)
         }
 
@@ -258,10 +263,9 @@ export class PreciosProductosComponent {
 
         this.rowLocked = false
       } catch (e: any) {
-        //Si idTable != '' volver a colocar el valor anterior, si idTable == '' marcar en rojo el registro 
-       
+        //Si tiene ProductoPrecioId volver a colocar el valor anterior, si no marcar en rojo el registro
 
-        if (row.idTable) {
+        if (row.ProductoPrecioId) {
           const item = this.angularGridEdit.dataView.getItemById(row.id)
           if (editCommand && SlickGlobalEditorLock.cancelCurrentEdit()) {
             const fld = editCommand.editor.args.column.field
@@ -303,7 +307,7 @@ export class PreciosProductosComponent {
   async deleteItem() {
     this.loadingDel.set(true)
     const registros = this.angularGridEdit.dataView.getAllSelectedItems().filter(
-      (pro: any) => { return pro.idTable ? true : false }
+      (pro: any) => { return pro.ProductoPrecioId ? true : false }
     ).map((pro: any) => {
       return {
         ProductoPrecioId: pro.ProductoPrecioId,
@@ -331,7 +335,7 @@ export class PreciosProductosComponent {
 
     return {
       id: newId.toString(),
-      idTable: undefined,
+      ProductoPrecioId: null,
       ClienteFacturacionCUIT: null,
       Cliente: {},
       ProductoCodigo: '',
@@ -386,11 +390,18 @@ export class PreciosProductosComponent {
   handleOnBeforeEditCell(e: Event) {
     const { column, item, grid } = (<CustomEvent>e).detail.args
 
-    if (!item.idTable?.length)
+    if (!item.ProductoPrecioId)
       return true
 
-    if (column.id == 'Importe' || column.id == 'PeriodoDesdeAplica')
+    if (column.id == 'Importe' || column.id == 'PeriodoDesdeAplica') {
+      if (!item.Cliente?.id) {
+        // La grilla dispara onBeforeEditCell varias veces por clic: con nzKey se muestra un solo aviso
+        this.notification.warning('Advertencia', 'No se puede modificar un registro cuyo Cliente está vacío', { nzKey: 'precio-sin-cliente' })
+        e.stopImmediatePropagation();
+        return false;
+      }
       return true
+    }
 
     e.stopImmediatePropagation();
     return false;

@@ -201,7 +201,6 @@ export class PreciosProductosController extends BaseController {
                  SELECT 
     pp.ProductoPrecioId AS id,
     pp.ProductoPrecioId,
-    CONCAT(pp.ProductoCodigo, '-', pp.ClienteId) AS idTable,
     pp.ProductoCodigo,
     pp.ClienteId,
     c.ClienteDenominacion,
@@ -285,6 +284,7 @@ LEFT JOIN ClienteFacturacion fac
             ImportDocumentoId
         ) VALUES (@0, @1, @2, @3, @4, @5, @5, @6, @6, @7, @7, @8)
         `, [ProductoPrecioId, ProductoCodigo, ClienteId, PeriodoDesdeAplica, Importe, fecha, usuario, ip, docId ? docId : null])
+        return ProductoPrecioId
     }
 
     async updateProductoPrecioQuery(
@@ -315,7 +315,6 @@ LEFT JOIN ClienteFacturacion fac
         let dataResultado = {}
         let message = ""
 
-        const idTable = req.body.idTable
         const ProductoPrecioId = req.body.ProductoPrecioId
         const ClienteId = req.body.Cliente?.id ?? null
         // ClienteId = NULL nunca matchea en SQL, por eso sin cliente se usa IS NULL
@@ -342,8 +341,9 @@ LEFT JOIN ClienteFacturacion fac
             const anio = PeriodoDesdeAplica.getFullYear()
             const mes = PeriodoDesdeAplica.getMonth() + 1
 
-            if (idTable != null && idTable.length > 0) {
-                // UPDATE: existe registro anterior
+            if (ProductoPrecioId) {
+                // UPDATE: la fila ya tiene ProductoPrecioId
+                if (!ClienteId) throw new ClientException('No se puede modificar un registro cuyo Cliente está vacío')
 
                 // Verificar que exista el registro que se está editando
                 const registroAnterior = await queryRunner.query(`
@@ -366,9 +366,7 @@ LEFT JOIN ClienteFacturacion fac
                 // Actualizar registro anterior
                 await this.updateProductoPrecioQuery(queryRunner, ProductoPrecioId, PeriodoDesdeAplica, Importe, fechaActual, usuario, ip)
 
-                // Generar idTable consistente con frontend
-                const idTableResponse = `${ProductoCodigo}-${ClienteId ?? ''}`
-                dataResultado = { action: 'U', idTable: idTableResponse }
+                dataResultado = { action: 'U', ProductoPrecioId }
                 message = "Actualización exitosa"
 
             } else {
@@ -383,11 +381,8 @@ LEFT JOIN ClienteFacturacion fac
                 if (checkExistente.length) throw new ClientException('Ya existe un registro con los mismos datos')
 
                 // Insertar el nuevo registro
-                await this.addProductoPrecioQuery(queryRunner, ProductoCodigo, ClienteId, PeriodoDesdeAplica, Importe, fechaActual, usuario, ip)
-
-                // Generar idTable consistente con frontend
-                const idTableResponse = `${ProductoCodigo}-${ClienteId ?? ''}`
-                dataResultado = { action: 'I', idTable: idTableResponse }
+                const nuevoId = await this.addProductoPrecioQuery(queryRunner, ProductoCodigo, ClienteId, PeriodoDesdeAplica, Importe, fechaActual, usuario, ip)
+                dataResultado = { action: 'I', ProductoPrecioId: nuevoId }
                 message = "Carga de nuevo Registro exitoso"
             }
 
