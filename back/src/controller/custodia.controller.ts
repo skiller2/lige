@@ -1464,7 +1464,7 @@ export class CustodiaController extends BaseController {
         if (this.valByEstado(custodiaForm.EstadoCodigo)) {
             // El Importe a Facturar es calculado: no tiene campo propio en el form
             if (!custodiaForm.ImporteFactura && custodiaForm.EstadoCodigo != 5)
-                errorCampo('', `El Importe a Facturar NO puede estar vacío para el estado seleccionado.`)
+                errorCampo('ImporteFactura', `El Importe a Facturar NO puede estar vacío para el estado seleccionado.`)
             if (!custodiaForm.FechaFin)
                 errorCampo('FechaFin', `El campo Fecha Final NO puede estar vacío para el estado seleccionado.`)
             if (!custodiaForm.direccionDestino){

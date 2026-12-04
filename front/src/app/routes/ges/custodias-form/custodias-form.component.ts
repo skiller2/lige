@@ -9,7 +9,7 @@ import { SearchService } from '../../../services/search.service';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
 import { NzTypographyModule } from 'ng-zorro-antd/typography';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { applyEach, disabled, form, FormField, readonly, required, submit } from '@angular/forms/signals';
+import { applyEach, disabled, form, FormField, hidden, readonly, required, submit } from '@angular/forms/signals';
 import { AddrSearchComponent } from '../../../shared/addr-search/addr-search'
 
 // Estado Facturado: es el único que pide número de factura
@@ -134,10 +134,25 @@ export class CustodiaFormComponent {
         required(p.direccionOrigen, { message: 'direccionOrigen es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
         required(p.EstadoCodigo, { message: 'Estado es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
         required(p.NumeroFactura, { message: 'Número de Factura es requerido', when: (ctx) => ctx.valueOf(p.EstadoCodigo) == ESTADO_FACTURADO })
+        // Oculto fuera de Facturado: no se valida, así un error viejo del back no bloquea el guardado
+        hidden(p.NumeroFactura, (ctx) => ctx.valueOf(p.EstadoCodigo) != ESTADO_FACTURADO)
         applyEach(p.vehiculos, (vehiculo) => {
             required(vehiculo.PersonalId, { message: 'Dueño es requerido', when: (ctx) => !!ctx.valueOf(vehiculo.Patente) })
         })
     })
+
+    // Al cambiar el Estado se borran los errores que dependen de él
+    private limpiarErroresPorEstado = effect(() => {
+        this.formCustodia.EstadoCodigo().value()
+        untracked(() => {
+            const camposSegunEstado = [this.formCustodia.FechaFin, this.formCustodia.direccionDestino]
+            for (const campo of camposSegunEstado)
+                (campo() as any).submitState.submissionErrors.set([])
+        })
+    })
+
+    // Errores del back sin campo propio (ej: Importe a Facturar vacío): quedan en la raíz del form
+    erroresSinCampo = computed(() => this.formCustodia().errors().map(e => e.message).join(' '))
 
     esFacturado = computed(() => this.custodia().EstadoCodigo == ESTADO_FACTURADO)
 
