@@ -1,97 +1,83 @@
 <nz-drawer [nzClosable]="false" [nzVisible]="visible()" [nzPlacement]="placement" [nzWidth]="740"
   [nzTitle]="tituloDrawer() " (nzOnClose)="visible.set(false)">
   <ng-container *nzDrawerContent>
-    <form [formGroup]="formCli">
+    <form (ngSubmit)="save()">
+      <fieldset [disabled]="formCurso().disabled()">
       <nz-form-item>
         <nz-form-label [nzSpan]="5">Código</nz-form-label>
-        <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <input nz-input formControlName="CursoHabilitacionCodigo" />
-          </nz-input-group>
+        <nz-form-control [nzSpan]="18" nzHasFeedback sfErrorTip >
+          <input nz-input [formField]="formCurso.CursoHabilitacionCodigo" />
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
-        <nz-form-label [nzSpan]="5">Descripción*</nz-form-label>
-        <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <input nz-input formControlName="CursoHabilitacionDescripcion" type="string"/>
-          </nz-input-group>
+        <nz-form-label [nzSpan]="5" nzRequired>Descripción</nz-form-label>
+        <nz-form-control [nzSpan]="18" nzHasFeedback sfErrorTip >
+          <input nz-input [formField]="formCurso.CursoHabilitacionDescripcion" />
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
         <nz-form-label [nzSpan]="5">Cantidad Horas</nz-form-label>
         <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <input nz-input formControlName="CursoHabilitacionCantidadHoras" type="string" />
-          </nz-input-group>
+          <input nz-input [formField]="formCurso.CursoHabilitacionCantidadHoras" type="number" />
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
-        <nz-form-label [nzSpan]="5">Vigencia (Días)*</nz-form-label>
-        <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <input nz-input formControlName="CursoHabilitacionVigencia" type="number" />
-          </nz-input-group>
+        <nz-form-label [nzSpan]="5" nzRequired >Vigencia (Días)</nz-form-label>
+        <nz-form-control [nzSpan]="18" nzHasFeedback sfErrorTip >
+          <input nz-input [formField]="formCurso.CursoHabilitacionVigencia" type="number" />
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
-        <nz-form-label [nzSpan]="5">Modalidad*</nz-form-label>
-        <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <nz-select formControlName="ModalidadCursoCodigo" nzPlaceHolder="Modalidad Curso" nzAllowClear [nzDropdownMatchSelectWidth]="false" style="width: 100% !important" nzShowSearch>
-              @for (option of $optionsModalidadCurso | async; track option.ModalidadCursoCodigo) {
-                <nz-option [nzValue]="option.ModalidadCursoCodigo" [nzLabel]="option.ModalidadCursoModalidad"></nz-option>
-              }
-            </nz-select>
-          </nz-input-group>
+        <nz-form-label [nzSpan]="5" nzRequired>Modalidad</nz-form-label>
+        <nz-form-control [nzSpan]="18" nzHasFeedback sfErrorTip>
+          <nz-select [formField]="formCurso.ModalidadCursoCodigo" nzPlaceHolder="Modalidad Curso" nzAllowClear [nzDropdownMatchSelectWidth]="false" style="width: 100% !important" nzShowSearch>
+            @for (option of optionsModalidadCurso(); track option.ModalidadCursoCodigo) {
+              <nz-option [nzValue]="option.ModalidadCursoCodigo" [nzLabel]="option.ModalidadCursoModalidad"></nz-option>
+            }
+          </nz-select>
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
         <nz-form-label [nzSpan]="5">Instructor</nz-form-label>
         <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <input nz-input formControlName="CursoHabilitacionInstructor" />
-          </nz-input-group>
+          <input nz-input [formField]="formCurso.CursoHabilitacionInstructor" />
         </nz-form-control>
       </nz-form-item>
 
       <nz-form-item>
         <nz-form-label [nzSpan]="5">Centro Capacitación</nz-form-label>
         <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <nz-select formControlName="CentroCapacitacionId" nzPlaceHolder="Centro de Capacitación" nzAllowClear [nzDropdownMatchSelectWidth]="false" style="width: 100% !important"
-              (nzBlur)="formCli.patchValue({CentroCapacitacionSedeId:null})" nzShowSearch>
-              @for (option of $optionsCentroCapacitacion | async; track option.CentroCapacitacionId) {
-                <nz-option [nzValue]="option.CentroCapacitacionId" [nzLabel]="option.CentroCapacitacionRazonSocial"></nz-option>
-              }
-            </nz-select>
-          </nz-input-group>
+          <nz-select [formField]="formCurso.CentroCapacitacionId" nzPlaceHolder="Centro de Capacitación" nzAllowClear [nzDropdownMatchSelectWidth]="false" style="width: 100% !important"
+            (nzBlur)="updateValues()" nzShowSearch>
+            @for (option of optionsCentroCapacitacion(); track option.CentroCapacitacionId) {
+              <nz-option [nzValue]="option.CentroCapacitacionId" [nzLabel]="option.CentroCapacitacionRazonSocial"></nz-option>
+            }
+          </nz-select>
         </nz-form-control>
       </nz-form-item>
-
+      
       <nz-form-item>
         <nz-form-label [nzSpan]="5">Sede</nz-form-label>
         <nz-form-control [nzSpan]="18">
-          <nz-input-group>
-            <nz-select formControlName="CentroCapacitacionSedeId" nzPlaceHolder="Centro de Capacitación Sede" nzAllowClear [nzDropdownMatchSelectWidth]="false" style="width: 100% !important" nzShowSearch>
-              @for (option of $optionsCentroCapacitacionSede | async; track option.CentroCapacitacionSedeId) {
-                @if (option.CentroCapacitacionId == formCli.value.CentroCapacitacionId) {
-                  <nz-option [nzValue]="option.CentroCapacitacionSedeId" [nzLabel]="option.CentroCapacitacionSedeDescripcion"></nz-option>
-                }
+          <nz-select [formField]="formCurso.CentroCapacitacionSedeId" nzPlaceHolder="Centro de Capacitación Sede" nzAllowClear [nzDropdownMatchSelectWidth]="false" style="width: 100% !important" nzShowSearch>
+            @for (option of optionsCentroCapacitacionSede(); track (option.CentroCapacitacionSedeId+'-'+option.CentroCapacitacionId)) {
+              @if (option.CentroCapacitacionId == curso().CentroCapacitacionId) {
+                <nz-option [nzValue]="option.CentroCapacitacionSedeId" [nzLabel]="option.CentroCapacitacionSedeDescripcion"></nz-option>
               }
-            </nz-select>
-          </nz-input-group>
+            }
+          </nz-select>
         </nz-form-control>
       </nz-form-item>
+      </fieldset>
 
-      @if(this.formCli.enabled) {
+      @if(!formCurso().disabled()) {
         <nz-form-item class="btnCenter">
-          <button nz-button nzType="primary" [disabled]="!formCli.dirty" (click)="save()" [nzLoading]="isSaving()">{{ 'app.btn.save' | i18n }}</button>
+          <button nz-button nzType="primary" type="submit" [disabled]="!formCurso().dirty()" [nzLoading]="isSaving()">{{ 'app.btn.save' | i18n }}</button>
 
           @if (this.CursoHabilitacionSelectedId() > 0) {
             <button
@@ -100,11 +86,46 @@
               (nzOnConfirm)="deleteCurso()"
               nzPopconfirmPlacement="top"
               nz-button
+              type="button"
               nzType="primary"
-            nzDanger>Eliminar</button>
+              nzDanger>Eliminar</button>
+
+            <button nz-button nzType="default" type="button" nz-popover nzPopoverTrigger="click"
+              nzPopoverPlacement="topRight" [nzPopoverContent]="auditoriaTemplate" (click)="loadAuditoria()">
+              <span nz-tooltip nzTooltipTitle="Datos de Auditoría" nz-icon nzType="menu-unfold" nzTheme="outline"></span>
+            </button>
           }
         </nz-form-item>
       }
+
+      <ng-template #auditoriaTemplate>
+      <div style="max-width: 640px; max-height: 240px; overflow: auto;">
+        @if (auditoriaFilas().length > 0) {
+        <nz-table #auditoriaTable [nzData]="auditoriaFilas()" nzSize="small" [nzShowPagination]="false"
+          [nzFrontPagination]="false">
+          <thead>
+            <tr>
+              <th>Evento</th>
+              <th>Usuario</th>
+              <th>Fecha</th>
+              <th>IP</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of auditoriaTable.data; track item.Evento) {
+            <tr>
+              <td>{{ item.Evento }}</td>
+              <td>{{ item.Usuario }}</td>
+              <td>{{ item.Fecha | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ item.Ip }}</td>
+            </tr>
+            }
+          </tbody>
+        </nz-table>
+        }
+      </div>
+      </ng-template>
+
     </form>
   </ng-container>
 </nz-drawer>

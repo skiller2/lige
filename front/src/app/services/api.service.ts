@@ -726,14 +726,11 @@ export class ApiService {
   }
 
   getListCursosHistory(filters: any, anio: any, mes: any, CursoHabilitacionId: any, CentroCapacitacionSedeId: any) {
-
     const parameter = { filters, anio, mes, CursoHabilitacionId, CentroCapacitacionSedeId }
     return this.http.post<ResponseJSON<any>>('/api/curso/listHistory', parameter).pipe(
       map((res: { data: any; }) => res.data),
       catchError(() => of([]))
     );
-
-
   }
 
   getListInstitucionesHistory(filters: any, CentroCapacitacionId: any) {
@@ -2799,6 +2796,27 @@ export class ApiService {
   getDescripcionAccionNormalizada(params: any) {
     return this.http.post<ResponseJSON<any>>('/api/novedades/prompt/desc-acci', params).pipe(
       tap((res: ResponseJSON<any>) => this.response(res))
+    )
+  }
+  
+  getEstudioAuditoria(PersonalId: number, PersonalEstudioId: number) {
+    return this.http.get<ResponseJSON<any>>(`/api/estudio/auditoria/${PersonalId}/${PersonalEstudioId}`).pipe(
+      map((res: { data: any; }) => res.data),
+      catchError(() => of([])),
+    )
+  }
+
+  getCursoAuditoria(CursoHabilitacionId: number) {
+    return this.http.get<ResponseJSON<any>>(`/api/curso/auditoria/${CursoHabilitacionId}`).pipe(
+      map((res: { data: any; }) => res.data),
+      catchError(() => of([])),
+    )
+  }
+
+  getInstitucionAuditoria(CentroCapacitacionId: number) {
+    return this.http.get<ResponseJSON<any>>(`/api/instituciones/auditoria/${CentroCapacitacionId}`).pipe(
+      map((res: { data: any; }) => res.data),
+      catchError(() => of([])),
     )
   }
 

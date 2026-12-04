@@ -11,7 +11,11 @@ institucionesRouter.get("/cols", [authMiddleware.verifyToken, authMiddleware.has
 institucionesRouter.get("/colsEdit", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gPersonal', 'gPersonalCon'])], (req, res, next) => { 
     institucionesController.getGridColsEdit(req, res);
   });
-  
+
+institucionesRouter.get("/auditoria/:CentroCapacitacionId", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gAuditoria'])], (req, res, next) => {
+    institucionesController.getInstitucionAuditoria(req, res, next);
+  }); 
+
 institucionesRouter.post('/list', [authMiddleware.verifyToken, authMiddleware.hasGroup(['gPersonal', 'gPersonalCon'])], (req, res, next) => { 
   institucionesController.list(req, res, next)
   });
@@ -35,8 +39,4 @@ institucionesRouter.delete('/deletesede', [authMiddleware.verifyToken, authMiddl
 institucionesRouter.post('/setinstitucion', [authMiddleware.verifyToken, authMiddleware.hasGroup(['gPersonal'])], (req, res, next) => { 
   institucionesController.setInstitucion(req, res, next)
 })
-
-  
-
-
   

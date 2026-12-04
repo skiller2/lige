@@ -197,12 +197,12 @@ export class InstitucionesController extends BaseController {
           ROW_NUMBER() OVER (ORDER BY cencap.CentroCapacitacionId) as id,
           cencap.CentroCapacitacionId
 
-        ,cencap.CentroCapacitacionRazonSocial
-        ,cencap.CentroCapacitacionCuit
-        ,cencap.CentroCapacitacionInactivo
+          ,cencap.CentroCapacitacionRazonSocial
+          ,cencap.CentroCapacitacionCuit
+          ,cencap.CentroCapacitacionInactivo
 
-        ,sede.CentroCapacitacionSedeId
-        ,sede.CentroCapacitacionSedeDescripcion
+          ,sede.CentroCapacitacionSedeId
+          ,TRIM(sede.CentroCapacitacionSedeDescripcion) as CentroCapacitacionSedeDescripcion
 
         FROM CentroCapacitacion cencap
         LEFT JOIN CentroCapacitacionSede sede ON sede.CentroCapacitacionId=cencap.CentroCapacitacionId
@@ -234,10 +234,9 @@ export class InstitucionesController extends BaseController {
     let maxSedeId = []
     const queryRunner = await getConnection(res.locals.userName)
     
-    await queryRunner.startTransaction();
-
     try {
-   
+      await queryRunner.startTransaction();
+
       if(CentroCapacitacionId > 0 && CentroCapacitacionSedeId > 0){
         // is edit
 
@@ -290,15 +289,17 @@ export class InstitucionesController extends BaseController {
   }
 
   async validateFormInstituciones(CentroCapacitacionCuit:any, CentroCapacitacionRazonSocial:any, CentroCapacitacionInactivo:any) {
-
- 
+    const fieldErrors:any[] = []
 
     if (!CentroCapacitacionCuit) {
-      throw new ClientException(`Debe completar el campo Código.`)
+      fieldErrors.push({ fieldTree: `CentroCapacitacionCuit`, kind: 'server', message: 'Código es obligatorio.' })
     }
     if (!CentroCapacitacionRazonSocial) {
-      throw new ClientException(`Debe completar el campo Razón Social.`)
+      fieldErrors.push({ fieldTree: `CentroCapacitacionRazonSocial`, kind: 'server', message: 'Razón Social es obligatorio.' })
     }
+
+    if (fieldErrors.length > 0)
+      throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors })
     
   }
 
@@ -341,13 +342,12 @@ export class InstitucionesController extends BaseController {
 
     CentroCapacitacionInactivo = CentroCapacitacionInactivo ? CentroCapacitacionInactivo : false
 
-
-    await this.validateFormInstituciones(CentroCapacitacionCuit, CentroCapacitacionRazonSocial, CentroCapacitacionInactivo)
     const queryRunner = await getConnection(res.locals.userName)
-    
-    await queryRunner.startTransaction();
 
     try {
+      await queryRunner.startTransaction();
+
+      await this.validateFormInstituciones(CentroCapacitacionCuit, CentroCapacitacionRazonSocial, CentroCapacitacionInactivo)
    
       if(CentroCapacitacionId > 0){
         // is edit
@@ -356,13 +356,19 @@ export class InstitucionesController extends BaseController {
           UPDATE CentroCapacitacion SET
             CentroCapacitacionCuit = @0,
             CentroCapacitacionRazonSocial = @1,
-            CentroCapacitacionInactivo = @2
+            CentroCapacitacionInactivo = @2,
+            AudFechaMod = @4,
+            AudIpMod = @5,
+            AudUsuarioMod = @6
           WHERE CentroCapacitacionId = @3
         `, [
           CentroCapacitacionCuit,
           CentroCapacitacionRazonSocial, 
           CentroCapacitacionInactivo,
-          CentroCapacitacionId
+          CentroCapacitacionId,
+          new Date(),
+          ip,
+          usuario
         ]);
 
       }else{
@@ -374,17 +380,22 @@ export class InstitucionesController extends BaseController {
           CentroCapacitacionCuit,
           CentroCapacitacionRazonSocial,
           CentroCapacitacionInactivo,
-          CentroCapacitacionSedeUltNro
+          CentroCapacitacionSedeUltNro,
+          AudFechaIng, AudIpIng, AudUsuarioIng,
+          AudFechaMod, AudIpMod, AudUsuarioMod
         ) VALUES (
-          @0, @1, @2, @3
+          @0, @1, @2, @3, @4, @5, @6, @4, @5, @6
         )`, [
           CentroCapacitacionCuit,
           CentroCapacitacionRazonSocial, 
           CentroCapacitacionInactivo,
-          null
+          null,
+          new Date(),
+          ip,
+          usuario
         ]);
       
-        } 
+      }
 
       await queryRunner.commitTransaction();
       this.jsonRes({ list: result }, res, (CentroCapacitacionId > 0) ? `se Actualizó con exito el registro` : `se Agregó con exito el registro`);
@@ -395,5 +406,33 @@ export class InstitucionesController extends BaseController {
       await queryRunner.release()
     }
 
+  }
+
+  // Datos de auditoría (alta / última modificación), para el botón de auditoría del drawer
+  async getInstitucionAuditoria(req: any, res: Response, next: NextFunction) {
+    const CentroCapacitacionId = Number(req.params.CentroCapacitacionId)
+    if (!CentroCapacitacionId) return this.jsonRes(null, res)
+
+    const queryRunner = await getConnection(res.locals.userName);
+    try {
+      const auditoria = await queryRunner.query(
+        `SELECT 
+          cencap.CentroCapacitacionId
+          , cencap.AudFechaIng
+          , cencap.AudUsuarioIng
+          , cencap.AudIpIng
+          , cencap.AudFechaMod
+          , cencap.AudUsuarioMod
+          , cencap.AudIpMod
+        FROM CentroCapacitacion cencap
+        WHERE cencap.CentroCapacitacionId = @0`, [CentroCapacitacionId]
+      )
+
+      return this.jsonRes(auditoria, res);
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
   }
 }

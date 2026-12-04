@@ -1,13 +1,14 @@
 import { NzDrawerPlacement } from 'ng-zorro-antd/drawer';
 import { SHARED_IMPORTS } from '@shared';
 import { Component, ChangeDetectionStrategy, model, input, inject, signal, output, effect } from '@angular/core';
-import { FormBuilder } from '@angular/forms';
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { disabled, form, FormField, submit, required } from '@angular/forms/signals';
+import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../services/api.service';
-import { CommonModule } from '@angular/common';
 import { SearchService } from '../../services/search.service';
 import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
+import { CommonModule } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 type listOptionsT = {
   filtros: any[],
@@ -20,11 +21,25 @@ export interface Option {
   value: string;
 }
 
+export interface CursoForm {
+  CursoHabilitacionCodigo: string;
+  CursoHabilitacionId: number;
+  CursoHabilitacionDescripcion: string;
+  CursoHabilitacionCantidadHoras: number;
+  CursoHabilitacionVigencia: number;
+  ModalidadCursoCodigo: string;
+  CursoHabilitacionInstructor: string;
+  CentroCapacitacionId: number;
+  CentroCapacitacionSedeId: number | null;
+  CursoHabilitacionIdForEdit: number;
+}
+
 @Component({
     selector: 'app-cursos-drawer',
     imports: [...SHARED_IMPORTS, 
-      NzAutocompleteModule,
       CommonModule,
+      NzAutocompleteModule,
+      FormField,
     ],
     templateUrl: './cursos-drawer.component.html',
     styleUrl: './cursos-drawer.component.less',
@@ -48,106 +63,135 @@ export class CursosDrawerComponent {
   placement: NzDrawerPlacement = 'left';
   visible = model<boolean>(false)
   onRefreshCurso = output<void>();
+  auditoriaFilas = signal<any[]>([])
 
-  $optionsCentroCapacitacion = this.searchService.getCentroCapacitacionSearch()
-  $optionsCentroCapacitacionSede = this.searchService.getCentroCapacitacionSedeSearch()
-  $optionsModalidadCurso = this.searchService.getModalidadCursoSearch()
+  optionsCentroCapacitacion = toSignal(this.searchService.getCentroCapacitacionSearch(), { initialValue: [] });
+  optionsCentroCapacitacionSede = toSignal(this.searchService.getCentroCapacitacionSedeSearch(), { initialValue: [] });
+  optionsModalidadCurso = toSignal(this.searchService.getModalidadCursoSearch(), { initialValue: [] });
 
-  listOptions: listOptionsT = {
+  private readonly cursoDefault: CursoForm = {
+    CursoHabilitacionCodigo: '',
+    CursoHabilitacionId: 0,
+    CursoHabilitacionDescripcion: '',
+    CursoHabilitacionCantidadHoras: 0,
+    CursoHabilitacionVigencia: NaN,
+    ModalidadCursoCodigo: '',
+    CursoHabilitacionInstructor: '',
+    CentroCapacitacionId: 0,
+    CentroCapacitacionSedeId: 0,
+    CursoHabilitacionIdForEdit: 0
+  }
+
+  readonly curso = signal<CursoForm>({ ...this.cursoDefault })
+  readonly formCurso = form(this.curso, (c) => {
+    disabled(c, () => this.disabled()),
+    // required(c.CursoHabilitacionCodigo, { message: 'Código es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    required(c.CursoHabilitacionDescripcion, { message: 'Descripción es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    // required(c.CursoHabilitacionCantidadHoras, { message: 'Cantidad de Horas es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    required(c.CursoHabilitacionVigencia, { message: 'Vigencia es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    required(c.ModalidadCursoCodigo, { message: 'Modalidad es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    // required(c.CursoHabilitacionInstructor, { message: 'Instructor es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    // required(c.CentroCapacitacionId, { message: 'Centro de Capacitación es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+    // required(c.CentroCapacitacionSedeId, { message: 'Sede del Centro de Capacitación es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
+  })
+
+  private readonly listOptions: listOptionsT = {
     filtros: [],
     sort: null,
     extra: null,
   }
 
-  fb = inject(FormBuilder)
-  formCli = this.fb.group({
-    CursoHabilitacionCodigo: "",
-    CursoHabilitacionId: 0,
-    CursoHabilitacionDescripcion:"",
-    CursoHabilitacionCantidadHoras: 0,
-    CursoHabilitacionVigencia: 0,
-    ModalidadCursoCodigo: "",
-    CursoHabilitacionInstructor: "",
-    CentroCapacitacionId: 0,
-    CentroCapacitacionSedeId: 0,
-    CursoHabilitacionIdForEdit: 0
+  effect = effect(async () => {
+    if (!this.visible()) return
+
+    if (this.CursoHabilitacionSelectedId() > 0) {
+      const res = await firstValueFrom(this.apiService.getListCursosHistory(
+        { options: this.listOptions },
+        new Date().getFullYear(),
+        new Date().getMonth() + 1,
+        this.CursoHabilitacionSelectedId(),
+        ''
+      ))
+      const curso = res.list[0]
+      
+      this.CursoHabilitacionIdForEdit.set(curso.CursoHabilitacionId)
+      this.curso.set({
+        ...this.cursoDefault,
+        ...curso
+      })
+      this.formCurso().reset()
+      this.tituloDrawer.set(this.disabled() ? 'Consultar Estudio' : 'Editar Estudio')
+    } else {
+      this.curso.set({ ...this.cursoDefault })
+      this.formCurso().reset()
+      this.CursoHabilitacionIdForEdit.set(0)
+      this.tituloDrawer.set('Nuevo Curso')
+    }
   })
 
-  effect =     effect(async() => {
-      const visible = this.visible()
- 
-      if (visible) {
-        if (this.CursoHabilitacionSelectedId() > 0) {
-          
-          let vals = await firstValueFrom(this.apiService.getListCursosHistory({ options: this.listOptions }, new Date().getFullYear(), new Date().getMonth() + 1, this.CursoHabilitacionSelectedId(), ""))
-         
-          this.CursoHabilitacionIdForEdit.set(vals.list[0].CursoHabilitacionId)
-          vals.CursoHabilitacionCodigo = vals.list[0].CursoHabilitacionCodigo
-          vals.CursoHabilitacionId = vals.list[0].CursoHabilitacionId
-          vals.CursoHabilitacionDescripcion = vals.list[0].CursoHabilitacionDescripcion
-          vals.CursoHabilitacionCantidadHoras = vals.list[0].CursoHabilitacionCantidadHoras
-          vals.CursoHabilitacionVigencia = Number(vals.list[0].CursoHabilitacionVigencia)
-          vals.ModalidadCursoCodigo = vals.list[0].ModalidadCursoCodigo
-          vals.CursoHabilitacionInstructor = vals.list[0].CursoHabilitacionInstructor
-          vals.CentroCapacitacionId = vals.list[0].CentroCapacitacionId
-          vals.CentroCapacitacionSedeId = vals.list[0].CentroCapacitacionSedeId
-          
-          this.formCli.patchValue(vals)
-          this.formCli.markAsUntouched()
-          this.formCli.markAsPristine()
-
-          if (this.disabled()) {
-            this.tituloDrawer.set('Consultar Estudio')
-            this.formCli.disable()
-          } else {
-            this.tituloDrawer.set('Editar Estudio')
-            this.formCli.enable()
-          }
-        } else {
-          this.formCli.reset()
-          this.formCli.enable()
-          this.CursoHabilitacionIdForEdit.set(0)
-        }
-      }
-    })
-
-
-
   updateValues() {
-    setTimeout(() => {
-      this.CentroCapacitacionIdSelected.set(this.formCli.value.CentroCapacitacionId || 0)
-      this.formCli.patchValue({CentroCapacitacionSedeId: 0})
-    }, 1000)
+    this.CentroCapacitacionIdSelected.set(this.curso().CentroCapacitacionId || 0)
+    this.curso.update(curso => ({ ...curso, CentroCapacitacionSedeId: null }))
   }
 
   async save() {
-    this.isSaving.set(true)
-    let vals = this.formCli.value
-    try {
-      vals.CursoHabilitacionIdForEdit = this.CursoHabilitacionSelectedId()
-      const res = await firstValueFrom(this.apiService.setCursos(vals))
-      if(res.data?.list[0]?.CursoHabilitacionId > 0){
-        this.CursoHabilitacionIdForEdit.set(res.data?.list[0]?.CursoHabilitacionId)
-        this.formCli.patchValue({
-          CursoHabilitacionId: res.data?.list[0]?.CursoHabilitacionId,
-          CursoHabilitacionIdForEdit: res.data?.list[0]?.CursoHabilitacionId
-        })
-        this.tituloDrawer.set('Editar Estudio')
-      }  
-      
-      this.formCli.markAsUntouched()
-      this.formCli.markAsPristine()
-      this.onRefreshCurso.emit()
-    } catch (error) {
-      this.notification.error('Error', 'No se pudo guardar el curso')
-    }
-    this.isSaving.set(false)
+    await submit(this.formCurso, async (form) => {
+      this.isSaving.set(true)
+      const vals: CursoForm = {
+        ...form().value(),
+        CursoHabilitacionIdForEdit: this.CursoHabilitacionSelectedId()
+      }
+      try {
+        const res = await firstValueFrom(this.apiService.setCursos(vals))
+        const cursoId = res.data?.list[0]?.CursoHabilitacionId
+        if (cursoId > 0) {
+          this.CursoHabilitacionIdForEdit.set(cursoId)
+          this.curso.update(curso => ({
+            ...curso,
+            CursoHabilitacionId: cursoId,
+            CursoHabilitacionIdForEdit: cursoId
+          }))
+          this.tituloDrawer.set('Editar Estudio')
+        }
+
+        this.formCurso().reset()
+        this.onRefreshCurso.emit()
+      } catch (e:any) {
+        return this.apiService.formBackendErrors(form, e.error?.data?.fieldErrors);
+      } finally {
+        this.isSaving.set(false)
+      }
+      return undefined
+    })
   }
 
   async deleteCurso() {
-    let vals = this.formCli.value
-    let res = await firstValueFrom(this.apiService.deleteCurso(vals))
+    await firstValueFrom(this.apiService.deleteCurso(this.curso()))
     this.visible.set(false)
     this.onRefreshCurso.emit()
+  }
+  
+  // Petición individual al hacer clic: el back valida el grupo gSistemas
+  async loadAuditoria() {
+    // Se limpia para que no se vea la auditoría del descuento abierto antes
+    if (!this.CursoHabilitacionSelectedId()){
+      this.auditoriaFilas.set([])
+      return
+    } 
+    try {
+      const res = await firstValueFrom(this.apiService.getCursoAuditoria(this.CursoHabilitacionSelectedId()))
+      
+      if (!res || res.length == 0) {
+        this.auditoriaFilas.set([])
+        return
+      } else {
+        this.auditoriaFilas.set([
+          { Evento: 'Alta', Usuario: res[0].AudUsuarioIng, Fecha: res[0].AudFechaIng, Ip: res[0].AudIpIng },
+          { Evento: 'Última modificación', Usuario: res[0].AudUsuarioMod, Fecha: res[0].AudFechaMod, Ip: res[0].AudIpMod }
+        ])
+      }
+    } catch (e:any) {
+      this.auditoriaFilas.set([])
+    }
   }
 }

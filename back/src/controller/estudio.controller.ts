@@ -375,16 +375,23 @@ export class EstudioController extends BaseController {
             PersonalEstudioTitulo = @3,
             PersonalEstudioCursoId = @4,
             PersonalEstudioOtorgado = @5,
-            PersonalEstudioHasta = @6
+            PersonalEstudioHasta = @6,
+            AudFechaMod = @7,
+            AudUsuarioMod = @8,
+            AudIpMod = @9
           WHERE PersonalId = @0 AND PersonalEstudioId = @1
           `, [
-          PersonalId,
-          PersonalEstudioId,
-          TipoEstudioId,
-          PersonalEstudioTitulo,
-          PersonalEstudioCursoId,
-          PersonalEstudioOtorgado,
-          PersonalEstudioHasta]);
+            PersonalId,
+            PersonalEstudioId,
+            TipoEstudioId,
+            PersonalEstudioTitulo,
+            PersonalEstudioCursoId,
+            PersonalEstudioOtorgado,
+            PersonalEstudioHasta,
+            new Date(),
+            usuario,
+            ip
+          ]);
 
       } else {
         // is new
@@ -406,9 +413,15 @@ export class EstudioController extends BaseController {
           PersonalEstudioTitulo,
           PersonalEstudioCursoId,
           PersonalEstudioOtorgado,
-          PersonalEstudioHasta
+          PersonalEstudioHasta,
+          AudFechaIng,
+          AudUsuarioIng,
+          AudIpIng,
+          AudFechaMod,
+          AudUsuarioMod,
+          AudIpMod
         ) VALUES (
-        @0,@1, @2,@3,@4, @5, @6,@7
+          @0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@8,@9,@10
         )`, [
           PersonalId,
           PersonalEstudioId,
@@ -417,13 +430,17 @@ export class EstudioController extends BaseController {
           PersonalEstudioTitulo,
           PersonalEstudioCursoId,
           PersonalEstudioOtorgado,
-          PersonalEstudioHasta]);
+          PersonalEstudioHasta,
+          new Date(),
+          usuario,
+          ip
+        ]);
 
         await queryRunner.query(`
           UPDATE Personal SET PersonalEstudioUltNro = @1 WHERE PersonalId = @0`, [PersonalId, PersonalEstudioId])
 
       }
-
+      throw new ClientException('DEBUG')
 
       if (req.body.files?.length > 0) {
         // hacer for para cada archivo
@@ -518,7 +535,15 @@ export class EstudioController extends BaseController {
     try {
 
       let result = await queryRunner.query(`
-        SELECT PersonalId,PersonalEstudioId,TipoEstudioId,PersonalEstudioTitulo,PersonalEstudioCursoId,PersonalEstudioOtorgado,PersonalEstudioPagina1Id FROM PersonalEstudio
+        SELECT 
+          PersonalId,
+          PersonalEstudioId,
+          TipoEstudioId,
+          TRIM(PersonalEstudioTitulo) AS PersonalEstudioTitulo,
+          PersonalEstudioCursoId,
+          PersonalEstudioOtorgado,
+          PersonalEstudioPagina1Id
+        FROM PersonalEstudio
         WHERE PersonalId = @0 AND PersonalEstudioId = @1
       `, [PersonalId, PersonalEstudioId])
       this.jsonRes(result[0], res);
@@ -555,6 +580,30 @@ export class EstudioController extends BaseController {
       await queryRunner.release()
     }
 
+  }
+
+  // Datos de auditoría (alta / última modificación), para el botón de auditoría del drawer
+  async getEstudioAuditoria(req: any, res: Response, next: NextFunction) {
+    const PersonalId = Number(req.params.PersonalId)
+    const PersonalEstudioId = Number(req.params.PersonalEstudioId)
+    if (!PersonalId || !PersonalEstudioId) return this.jsonRes(null, res)
+
+    const queryRunner = await getConnection(res.locals.userName);
+    try {
+      const auditoria = await queryRunner.query(`
+      SELECT pe.PersonalEstudioId, pe.PersonalId
+      , pe.AudUsuarioIng, pe.AudFechaIng, pe.AudIpIng
+      , pe.AudUsuarioMod, pe.AudFechaMod, pe.AudIpMod
+      FROM PersonalEstudio pe
+      WHERE pe.PersonalEstudioId = @0 AND pe.PersonalId = @1
+      `, [PersonalEstudioId, PersonalId])
+
+      return this.jsonRes(auditoria, res);
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
   }
 
 }
