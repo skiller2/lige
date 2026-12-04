@@ -68,7 +68,7 @@ export class IngresoPorAsistenciaController extends BaseController {
       for (const row of result.asistencia) {
         //        const detalle = `Horas ${row.totalhorascalc}, Categoría ${((row.rt14CategoriaDescripcion != undefined) ? row.rt14CategoriaDescripcion : row.CategoriaPersonalDescripcion).trim()}  `
 
-        const detalle = `Horas ${row.totalhorascalc}, Categoría ${row.CategoriaPersonalDescripcion.trim()}`
+        const detalle = `Horas ${row.totalhorascalc} (${row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras}), Categoría ${row.CategoriaPersonalDescripcion.trim()}`
         await queryRunner.query(
           `INSERT INTO lige.dbo.liqmamovimientos (movimiento_id, periodo_id, tipo_movimiento_id, fecha, detalle, objetivo_id, persona_id, importe,horas, tipo_asociado_id, categoria_personal_id,
              aud_usuario_ins, aud_ip_ins, aud_fecha_ins, aud_usuario_mod, aud_ip_mod, aud_fecha_mod)
@@ -92,7 +92,7 @@ export class IngresoPorAsistenciaController extends BaseController {
 
         if (row.PersonalArt14Horas) {
           Art14Horas++
-          const detalle = `Art.17 Horas adicionales ${row.PersonalArt14Horas}`
+          const detalle = `Art.17 Horas adicionales ${row.PersonalArt14Horas} (${row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras})`
           await queryRunner.query(
             `INSERT INTO lige.dbo.liqmamovimientos (movimiento_id, periodo_id, tipo_movimiento_id, fecha, detalle, objetivo_id, persona_id, importe,horas, tipo_asociado_id, categoria_personal_id,
              aud_usuario_ins, aud_ip_ins, aud_fecha_ins, aud_usuario_mod, aud_ip_mod, aud_fecha_mod)
@@ -118,7 +118,7 @@ export class IngresoPorAsistenciaController extends BaseController {
 
         if (row.ValorHoraArt14Categoria > 0) {
           Art14Categoria++
-          const detalle = `Art.17 Equivalencia ${row.art14CategoriaDescripcion.trim()}, horas:${row.totalhorascalc + row.PersonalArt14Horas}`
+          const detalle = `Art.17 Equivalencia ${row.art14CategoriaDescripcion.trim()}, horas:${row.totalhorascalc + row.PersonalArt14Horas} (${row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras})`
           await queryRunner.query(
             `INSERT INTO lige.dbo.liqmamovimientos (movimiento_id, periodo_id, tipo_movimiento_id, fecha, detalle, objetivo_id, persona_id, importe,horas,tipo_asociado_id, categoria_personal_id,
              aud_usuario_ins, aud_ip_ins, aud_fecha_ins, aud_usuario_mod, aud_ip_mod, aud_fecha_mod)
@@ -144,7 +144,7 @@ export class IngresoPorAsistenciaController extends BaseController {
 
         if (row.PersonalArt14AdicionalHora) {
           Art14AdicionalHora++
-          const detalle = `Art.17 Importe Adicional Horas ${row.totalhorascalc + row.PersonalArt14Horas}`
+          const detalle = `Art.17 Importe Adicional Horas ${row.totalhorascalc + row.PersonalArt14Horas} (${row.ObjetivoAsistenciaAnoMesPersonalDiasFormaLiquidacionHoras})`
           await queryRunner.query(
             `INSERT INTO lige.dbo.liqmamovimientos (movimiento_id, periodo_id, tipo_movimiento_id, fecha, detalle, objetivo_id, persona_id, importe,horas,tipo_asociado_id, categoria_personal_id,
              aud_usuario_ins, aud_ip_ins, aud_fecha_ins, aud_usuario_mod, aud_ip_mod, aud_fecha_mod)
@@ -191,9 +191,6 @@ export class IngresoPorAsistenciaController extends BaseController {
             ]
           );
         }
-
-
-
       }
 
       await queryRunner.commitTransaction();
