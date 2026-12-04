@@ -201,6 +201,20 @@ const columnasGrillaOrdenes: any[] = [
     maxWidth: 140
   },
   {
+    id: "CantidadHoras",
+    name: "Cantidad Horas (A + B)",
+    field: "CantidadHoras",
+    fieldName: "horas.CantidadHoras",
+    type: "number",
+    searchType: "numberAdvanced",
+    searchComponent: "inputForNumberAdvancedSearch",
+    sortable: true,
+    hidden: true,
+    searchHidden: false,
+    editable: false,
+    maxWidth: 140
+  },
+  {
     id: "ImporteTotalAFacturar",
     name: "Importe Total",
     field: "ImporteTotalAFacturar",
@@ -322,6 +336,7 @@ export class OrdenVentaController extends BaseController {
           ISNULL(ord.ImporteTotalAFacturar,0) AS ImporteTotalAFacturar,
           comov.Comprobantes, comov.TotalFacturado,
           det.Detalle,
+          horas.CantidadHoras,
           IIF((objm.ObjetivoAsistenciaAnoMesHasta IS NULL),'Pendiente','Cerrado') AS EstadoAsistencia,
           ga.GrupoActividadNumero, gaobj.GrupoActividadId,
           TRIM(ga.GrupoActividadDetalle) AS GrupoActividadDetalle,
@@ -368,11 +383,18 @@ export class OrdenVentaController extends BaseController {
             FOR JSON PATH
           ) AS Detalle
         ) det
+        -- Total de horas de la orden: suma de cantidades de los productos SSF y SSFB
+        OUTER APPLY (
+          SELECT ISNULL(SUM(itemhs.Cantidad),0) AS CantidadHoras
+          FROM ItemOrdenVenta itemhs
+          WHERE itemhs.NroOrdenVenta = ord.NroOrdenVenta
+            AND itemhs.ProductoCodigo IN (@1, @2)
+        ) horas
 
         WHERE (1=1)
         AND (${filterSql})
         ${orderBy ? orderBy : 'ORDER BY ord.PeriodoAnio DESC, ord.PeriodoMes DESC, ord.NroOrdenVenta DESC'}
-      `, [ESTADO_ORDEN_VENTA_FACTURADA]);
+      `, [ESTADO_ORDEN_VENTA_FACTURADA, PRODUCTO_HORAS_A, PRODUCTO_HORAS_B]);
 
       this.jsonRes({ total: lista.length, list: lista }, res);
     } catch (error) {
@@ -509,7 +531,7 @@ export class OrdenVentaController extends BaseController {
       ordenDs.TotalHoraA = gh.TotalHoraA,
         ordenDs.TotalHoraB = gh.TotalHoraB,
         ordenDs.totalHorasN = gh.totalHorasN
-        ordenDs.totalHoras = gh.totalHoras
+      ordenDs.totalHoras = gh.totalHoras
       this.jsonRes(ordenDs, res);
 
     } catch (error) {
@@ -742,7 +764,7 @@ export class OrdenVentaController extends BaseController {
       TotalHoraA: horasA[0].TotalHoraA ? horasA[0].TotalHoraA : 0,
       TotalHoraB: horasB[0].TotalHoraB ? horasB[0].TotalHoraB : 0,
       totalHorasN: totalHorasN | 0,
-      totalHoras: totalHoras|0
+      totalHoras: totalHoras | 0
     }
   }
 
