@@ -25,7 +25,6 @@ import {
 } from 'rxjs';
 import { CustomLinkComponent } from '../../../shared/custom-link/custom-link.component';
 import { LoadingService } from '@delon/abc/loading';
-import { FileUploadComponent } from '../../../shared/file-upload/file-upload.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Selections } from '../../../shared/schemas/filtro';
 import { IntercambioBancosModalComponent } from '../intercambio-bancos-modal/intercambio-bancos-modal';
@@ -40,7 +39,6 @@ import { IntercambioBancosModalComponent } from '../intercambio-bancos-modal/int
         NzAffixModule,
         FiltroBuilderComponent,
         MovimientosPendientes,
-        FileUploadComponent,
         IntercambioBancosModalComponent
     ],
     standalone: true,
