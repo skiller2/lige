@@ -717,6 +717,7 @@ export class OrdenVentaController extends BaseController {
       };
   }
 
+  // todo: Validar lo de validarCoincidencia afuera de un if
   // Compara el importe grabado de cada ítem con el vigente; el error marca el input del ítem
   private async validarImportesVigentes(queryRunner: QueryRunner, NroOrdenVenta: number, validarCoincidencia: boolean) {
     const { items } = await this.getOrdenVentaQuery(queryRunner, NroOrdenVenta);
@@ -1261,15 +1262,14 @@ export class OrdenVentaController extends BaseController {
           if (estadoOrden === ESTADO_ORDEN_VENTA_FACTURADA || estadoOrden === ESTADO_ORDEN_VENTA_A_FACTURAR) {
             const [detalle] = await queryRunner.query(`
               SELECT COUNT(*) AS Incompletos FROM ItemOrdenVenta
-              WHERE NroOrdenVenta = @0 AND (Cantidad IS NULL OR (ImporteUnitario IS NULL AND ISNULL(Bonificacion,0) <> 100))
+              WHERE NroOrdenVenta = @0 AND (ISNULL(Cantidad,0) = 0 OR (ISNULL(ImporteUnitario,0) = 0 AND ISNULL(Bonificacion,0) <> 100))
             `, [NroOrdenVenta]);
 
             if (detalle.Incompletos)
               throw new ClientException(`No se puede facturar la orden ${NroOrdenVenta}: hay ítems sin cantidad o sin importe unitario`);
 
             // Coincidencia solo al pasar a AFA
-            await this.validarImportesVigentes(queryRunner, NroOrdenVenta,
-              estadoOrden === ESTADO_ORDEN_VENTA_A_FACTURAR && estadoActual !== ESTADO_ORDEN_VENTA_A_FACTURAR);
+            await this.validarImportesVigentes(queryRunner, NroOrdenVenta,estadoOrden === ESTADO_ORDEN_VENTA_A_FACTURAR && estadoActual !== ESTADO_ORDEN_VENTA_A_FACTURAR);
           }
 
           await queryRunner.query(`
