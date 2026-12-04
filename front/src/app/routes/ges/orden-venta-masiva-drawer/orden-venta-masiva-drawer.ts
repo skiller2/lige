@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, model, output, signal, untracked } from '@angular/core';
-import { CurrencyPipe, JsonPipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { SHARED_IMPORTS } from '@shared';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -60,7 +60,7 @@ export interface OrdenVentaMasivaForm {
 @Component({
   selector: 'app-orden-venta-masiva-drawer',
   standalone: true,
-  imports: [SHARED_IMPORTS, CurrencyPipe, JsonPipe, FormField],
+  imports: [SHARED_IMPORTS, CurrencyPipe, FormField],
   templateUrl: './orden-venta-masiva-drawer.html',
   styleUrl: './orden-venta-masiva-drawer.less',
   changeDetection: ChangeDetectionStrategy.OnPush

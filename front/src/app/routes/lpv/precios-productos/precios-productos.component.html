@@ -86,7 +86,7 @@
     @if (columns().length) {
       <ng-template nz-tab>
         <shared-filtro-builder  [fieldsToSelect]="columns()" [startFilters]="startFilters" 
-        [keyLocalstorage]="constructor.name" [(options)]="listOptions" />
+        keyLocalstorage="PreciosProductosComponent" [(options)]="listOptions" />
         <div class="gridContainer2 container-fluid">
           <angular-slickgrid gridId="gridEdit" [columns]="columns()"
             [options]="gridOptionsEdit" [dataset]="gridData.value() || []"

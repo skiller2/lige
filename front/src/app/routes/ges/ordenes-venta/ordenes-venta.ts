@@ -10,6 +10,7 @@ import { OrdenVentaFormComponent } from '../orden-venta-form/orden-venta-form';
 import { ObjetivoSearchComponent } from '../../../shared/objetivo-search/objetivo-search.component';
 import { OrdenVentaMasivaDrawerComponent } from '../orden-venta-masiva-drawer/orden-venta-masiva-drawer';
 import { ApiService } from '../../../services/api.service';
+import { SettingsService } from '@delon/theme';
 
 @Component({
   selector: 'app-ordenes-venta',
@@ -22,6 +23,7 @@ import { ApiService } from '../../../services/api.service';
 export class OrdenesVentaComponent {
 
   private apiService = inject(ApiService)
+  private settingsService = inject(SettingsService)
   public router = inject(Router)
 
   ordenesSeleccionadas = model<any[]>([])
@@ -56,7 +58,9 @@ export class OrdenesVentaComponent {
   }
 
   ngOnInit(): void {
-    if (this.currentUrl()!='ges/ordenes-venta/listado' && this.currentUrl()!='ges/ordenes-venta/alta')
+    this.settingsService.setLayout('collapsed', true)
+
+    if (this.currentUrl()!='/ges/ordenes-venta/listado' && this.currentUrl()!='/ges/ordenes-venta/alta')
       this.router.navigateByUrl('ges/ordenes-venta/listado')
   }
 

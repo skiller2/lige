@@ -2,7 +2,7 @@
   <ng-container>
     @if (startFiltersReady()) {
       <shared-filtro-builder [fieldsToSelect]="columns()" [startFilters]="startFilters()"
-        [keyLocalstorage]="constructor.name" (optionsChange)="listOptionsChange($event)" />
+        keyLocalstorage="TableOrdenVentaComponent" (optionsChange)="listOptionsChange($event)" />
     }
 
     <div class="gridContainerOrdenVenta container-fluid">

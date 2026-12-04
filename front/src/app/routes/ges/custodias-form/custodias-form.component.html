@@ -208,7 +208,8 @@
     </nz-form-control>
 
     <nz-form-label [nzXs]="24" [nzSm]="24" [nzMd]="5" [nzLg]="3">Importe a Facturar</nz-form-label>
-    <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="4">
+    <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="4"
+      [nzValidateStatus]="erroresSinCampo() ? 'error' : ''" [nzErrorTip]="erroresSinCampo()">
       <p nz-input class="ant-input text-right">{{ facturacion() | I18NCurrency }} </p>
     </nz-form-control>
 

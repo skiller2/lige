@@ -64,9 +64,14 @@ export class TableOrdenVentaComponent implements OnInit {
   // Cambia al guardar el detalle: la fila modificada quedó vieja y hay que releer la lista
   refreshGrid = input<number>(0);
 
-  // Por omisión no se muestran las órdenes ya facturadas
+  // Fecha de apertura de la pantalla: define el período inicial (año y mes en curso)
+  private readonly hoy = new Date()
+
+  // Por omisión solo se muestran las órdenes pendientes, finalizadas y a facturar del período en curso
   startFilters = signal<Selections[]>([
-    { index: 'EstadoOrdenVentaCodigo', condition: 'AND', operator: '<>', value: 'FAC', label: 'Facturado', closeable: true }
+    { index: 'EstadoOrdenVentaCodigo', condition: 'AND', operator: '=', value: 'PEN;FIN;AFA', label: 'Pendiente; Finalizado; A Facturar', closeable: true },
+    { index: 'PeriodoAnio', condition: 'AND', operator: '=', value: String(this.hoy.getFullYear()), label: String(this.hoy.getFullYear()), closeable: true },
+    { index: 'PeriodoMes', condition: 'AND', operator: '=', value: String(this.hoy.getMonth() + 1), label: String(this.hoy.getMonth() + 1), closeable: true }
   ])
   startFiltersReady = signal(false)
   filtersReady = signal(false)
@@ -164,7 +169,7 @@ export class TableOrdenVentaComponent implements OnInit {
     this.listOptions.set(options);
     const filtros = Array.isArray(options.filtros) ? options.filtros : [];
     const initialFiltersApplied = this.startFilters().every(startFilter =>
-      filtros.some((filtro: any) => filtro.inicial === true && filtro.index === startFilter.index)
+      filtros.some((filtro: any) => filtro.index === startFilter.index)
     );
     if (!this.filtersReady() && initialFiltersApplied) this.filtersReady.set(true);
   }
@@ -176,6 +181,7 @@ export class TableOrdenVentaComponent implements OnInit {
       totalRecords(this.angularGrid);
       columnTotal('ImporteTotalAFacturar', this.angularGrid);
       columnTotal('TotalFacturado', this.angularGrid);
+      columnTotal('CantidadHoras', this.angularGrid);
     });
   }
 

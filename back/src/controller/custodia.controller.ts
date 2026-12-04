@@ -1067,7 +1067,8 @@ export class CustodiaController extends BaseController {
                 errorCampo('EstadoCodigo', `Solo el grupo 'Liquidaciones' puede grabar estado Facturado.`)
 
             // Sin los datos básicos no se puede insertar la cabecera: se corta acá
-            fieldErrors.push(...this.valCustodiaForm(req.body, queryRunner))
+            // El alta no tiene registro grabado en la base
+            fieldErrors.push(...this.valCustodiaForm(req.body, queryRunner, null))
             if (fieldErrors.length)
                 throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors })
 
@@ -1282,7 +1283,8 @@ export class CustodiaController extends BaseController {
             if (objetivoCustodia.EstadoCodigo == 4 && infoCustodia.EstadoCodigo != 4 && !(await this.hasGroup(req, 'Liquidaciones')))
                 errorCampo('EstadoCodigo', `Solo el grupo 'Liquidaciones' puede grabar estado Facturado.`)
 
-            fieldErrors.push(...this.valCustodiaForm(objetivoCustodia, queryRunner))
+            // infoCustodia: la custodia grabada en la base, para saber el estado anterior
+            fieldErrors.push(...this.valCustodiaForm(objetivoCustodia, queryRunner, infoCustodia))
             if (fieldErrors.length)
                 throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors })
 
@@ -1418,9 +1420,16 @@ export class CustodiaController extends BaseController {
     }
 
     // Devuelve los errores por campo; fieldTree es la ruta del campo en el form del front
-    valCustodiaForm(custodiaForm: any, queryRunner: any) {
+    // infoCustodia: custodia grabada en la base antes del cambio (null en el alta)
+    valCustodiaForm(custodiaForm: any, queryRunner: any, infoCustodia: any) {
         let errores: { fieldTree: string, kind: string, message: string }[] = []
         const errorCampo = (fieldTree: string, message: string) => errores.push({ fieldTree, kind: 'server', message })
+
+        // Alta: no hay registro grabado, se toma como si viniera de Pendiente (0)
+        const estadoAnterior = infoCustodia ? infoCustodia.EstadoCodigo : 0
+        const estadoNuevo = custodiaForm.EstadoCodigo
+        // Se valida la dirección completa si estaba en Pendiente (0) y pasa a un estado que no es Pendiente (0) ni Cancelado (2)
+        const validarDireccionCompleta = estadoAnterior == 0 && estadoNuevo != 0 && estadoNuevo != 2
 
         if (!Number.isInteger(custodiaForm.EstadoCodigo))
             errorCampo('EstadoCodigo', `El campo Estado NO puede estar vacío`)
@@ -1430,7 +1439,7 @@ export class CustodiaController extends BaseController {
             errorCampo('FechaInicio', `El campo Fecha Inicial NO puede estar vacío`)
         if (!custodiaForm.direccionOrigen) {
             errorCampo('direccionOrigen', `El campo Origen NO puede estar vacío`)
-        } else {
+        } else if (validarDireccionCompleta) {
             const res = domicilioController.valObjDomicilio(custodiaForm.direccionOrigen)
             if (res instanceof ClientException)
                 errorCampo('direccionOrigen', res.messageArr.join(' '))
@@ -1464,12 +1473,12 @@ export class CustodiaController extends BaseController {
         if (this.valByEstado(custodiaForm.EstadoCodigo)) {
             // El Importe a Facturar es calculado: no tiene campo propio en el form
             if (!custodiaForm.ImporteFactura && custodiaForm.EstadoCodigo != 5)
-                errorCampo('', `El Importe a Facturar NO puede estar vacío para el estado seleccionado.`)
+                errorCampo('ImporteFactura', `El Importe a Facturar NO puede estar vacío para el estado seleccionado.`)
             if (!custodiaForm.FechaFin)
                 errorCampo('FechaFin', `El campo Fecha Final NO puede estar vacío para el estado seleccionado.`)
             if (!custodiaForm.direccionDestino){
                 errorCampo('direccionDestino', `El campo Destino NO puede estar vacío para el estado seleccionado.`)
-            } else {
+            } else if (validarDireccionCompleta) {
                 const res = domicilioController.valObjDomicilio(custodiaForm.direccionDestino)
                 if (res instanceof ClientException)
                     errorCampo('direccionDestino', res.messageArr.join(' '))
@@ -1665,11 +1674,13 @@ export class CustodiaController extends BaseController {
                         continue
                     }
 
+                    // Copia de la custodia grabada en la base, antes de pisar el estado con el nuevo
+                    const infoCustodiaGrabada = { ...infoCustodia }
                     infoCustodia.EstadoCodigo = EstadoCodigo
                     if (EstadoCodigo == 4)
                         infoCustodia.NumeroFactura = NumeroFactura
                     // Los errores de la custodia completa se marcan en el Estado del cliente
-                    const erroresForm = this.valCustodiaForm(infoCustodia, queryRunner)
+                    const erroresForm = this.valCustodiaForm(infoCustodia, queryRunner, infoCustodiaGrabada)
                     if (erroresForm.length) {
                         errorCampo(campoEstado, `Codigo ${id}: ${erroresForm.map(e => e.message).join(', ')}`)
                         continue
