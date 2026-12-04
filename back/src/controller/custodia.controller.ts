@@ -540,13 +540,13 @@ export class CustodiaController extends BaseController {
         const DescripcionRequirente = objetivoCustodia.DescripcionRequirente ? objetivoCustodia.DescripcionRequirente : null
         const Descripcion = objetivoCustodia.Descripcion ? objetivoCustodia.Descripcion : null
         const FechaInicio = new Date(objetivoCustodia.FechaInicio)
-        const Origen = objetivoCustodia.Origen
-        // const Origen = objetivoCustodia.Origen.display_name
-        // const OrigenJson = JSON.stringify(objetivoCustodia.Origen)
+        // const Origen = objetivoCustodia.Origen
+        const Origen = objetivoCustodia.direccionOrigen.display_name
+        const OrigenJson = JSON.stringify(objetivoCustodia.direccionOrigen)
         const FechaFin = objetivoCustodia.FechaFin ? new Date(objetivoCustodia.FechaFin) : null
-        const Destino = objetivoCustodia.Destino ? objetivoCustodia.Destino : null
-        // const Destino = objetivoCustodia.Destino ? objetivoCustodia.Destino.display_name : null
-        // const DestinoJson = JSON.stringify(objetivoCustodia.Destino)
+        // const Destino = objetivoCustodia.Destino ? objetivoCustodia.Destino : null
+        const Destino = objetivoCustodia.direccionDestino ? objetivoCustodia.direccionDestino.display_name : null
+        const DestinoJson = objetivoCustodia.direccionDestino ? JSON.stringify(objetivoCustodia.direccionDestino) : null
         const CantidadModulos = objetivoCustodia.CantidadModulos ? objetivoCustodia.CantidadModulos : null
         const ImporteModulo = objetivoCustodia.ImporteModulo ? objetivoCustodia.ImporteModulo : null
         const CantidadHorasExcedente = objetivoCustodia.CantidadHorasExcedente ? objetivoCustodia.CantidadHorasExcedente : null
@@ -578,14 +578,14 @@ export class CustodiaController extends BaseController {
                 Descripcion, FechaInicio, Origen, FechaFin, Destino, CantidadModulos, ImporteModulo, CantidadHorasExcedente,
                 ImporteHorasExcedente, CantidadKmExcedente, ImporteKmExcedente, ImportePeaje, ImporteFactura, DescripcionFacturacion, NumeroFactura, EstadoCodigo,
                 FechaLiquidacion, AudUsuarioIng, AudIpIng, AudFechaIng, AudUsuarioMod, AudIpMod, AudFechaMod
-                -- , OrigenJson, DestinoJson
+                , OrigenJson, DestinoJson
                 )
-            VALUES (@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @13, @14, @15, @16, @17, @18, @19, @20, @21, @22, @23, @21, @22, @23)`,
+            VALUES (@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @13, @14, @15, @16, @17, @18, @19, @20, @21, @22, @23, @21, @22, @23, @24, @25)`,
             [CustodiaCodigo, ResponsableId, ClienteId, DescripcionRequirente, Descripcion, FechaInicio, Origen,
                 FechaFin, Destino, CantidadModulos, ImporteModulo, CantidadHorasExcedente, ImporteHorasExcedente,
                 CantidadKmExcedente, ImporteKmExcedente, ImportePeaje, ImporteFactura, DescripcionFacturacion, NumeroFactura, EstadoCodigo,
                 FechaLiquidacion, usuario, ip, fechaActual
-                // ,OrigenJson, DestinoJson
+                ,OrigenJson, DestinoJson
             ]
         )
     }
@@ -721,13 +721,13 @@ export class CustodiaController extends BaseController {
         const DescripcionRequirente = objetivoCustodia.DescripcionRequirente ? objetivoCustodia.DescripcionRequirente : null
         const Descripcion = objetivoCustodia.Descripcion ? objetivoCustodia.Descripcion : null
         const FechaInicio = new Date(objetivoCustodia.FechaInicio)
-        const Origen = objetivoCustodia.Origen
-        // const Origen = objetivoCustodia.Origen.display_name
-        // const OrigenJson = JSON.stringify(objetivoCustodia.Origen)
+        // const Origen = objetivoCustodia.Origen
+        const Origen = objetivoCustodia.direccionOrigen.display_name
+        const OrigenJson = JSON.stringify(objetivoCustodia.direccionOrigen)
         const FechaFin = objetivoCustodia.FechaFin ? new Date(objetivoCustodia.FechaFin) : null
-        const Destino = objetivoCustodia.Destino
-        // const Destino = objetivoCustodia.Destino?.display_name
-        // const DestinoJson = JSON.stringify(objetivoCustodia.Destino)
+        // const Destino = objetivoCustodia.Destino
+        const Destino = objetivoCustodia.direccionDestino? objetivoCustodia.direccionDestino.display_name : null
+        const DestinoJson = objetivoCustodia.direccionDestino? JSON.stringify(objetivoCustodia.direccionDestino) : null
         const CantidadModulos = Number(objetivoCustodia.CantidadModulos) ? Number(objetivoCustodia.CantidadModulos) : null
         const ImporteModulo = Number(objetivoCustodia.ImporteModulo) ? Number(objetivoCustodia.ImporteModulo) : null
         const CantidadHorasExcedente = Number(objetivoCustodia.CantidadHorasExcedente) ? Number(objetivoCustodia.CantidadHorasExcedente) : null
@@ -780,12 +780,12 @@ export class CustodiaController extends BaseController {
                 AudUsuarioMod = @20,
                 AudIpMod = @21,
                 AudFechaMod = @22
-                -- , OrigenJson = @23, DestinoJson = @24
+                , OrigenJson = @23, DestinoJson = @24
             WHERE CustodiaCodigo = @0`,
             [CustodiaCodigo, ClienteId, DescripcionRequirente, Descripcion, FechaInicio, Origen, FechaFin, Destino,
                 CantidadModulos, ImporteModulo, CantidadHorasExcedente, ImporteHorasExcedente, CantidadKmExcedente, ImporteKmExcedente,
                 ImportePeaje, ImporteFactura, DescripcionFacturacion, NumeroFactura, EstadoCodigo, FechaLiquidacion, usuario, ip, fechaActual
-                // , OrigenJson, DestinoJson
+                , OrigenJson, DestinoJson
             ]
         )
     }
@@ -871,7 +871,7 @@ export class CustodiaController extends BaseController {
             obj.AudUsuarioMod ,
             obj.AudIpMod ,
             obj.AudFechaMod 
-            --, obj.OrigenJson, obj.DestinoJson
+            , obj.OrigenJson, obj.DestinoJson
         FROM Custodia obj
         INNER JOIN Cliente cli 
             ON cli.ClienteId = obj.ClienteId
@@ -880,22 +880,59 @@ export class CustodiaController extends BaseController {
         WHERE obj.CustodiaCodigo = @0`,
             [CustodiaCodigo])
 
-        // if (result.length && result[0].OrigenJson) {
-        //     const parse = JSON.parse(result[0].OrigenJson)
-        //     if (typeof parse === "object") {
-        //         result[0].Origen = parse;
-        //     } else {
-        //         result[0].Origen = {};
-        //     }
-        // }
-        // if (result.length && result[0].DestinoJson) {
-        //     const parse = JSON.parse(result[0].DestinoJson)
-        //     if (typeof parse === "object") {
-        //         result[0].Destino = parse;
-        //     } else {
-        //         result[0].Destino = {};
-        //     }
-        // }
+        if (result[0].OrigenJson) {
+            try {
+                const parse = JSON.parse(result[0].OrigenJson);
+                if (parse !== null && typeof parse === 'object' && !Array.isArray(parse)) {
+                    result[0].direccionOrigen = parse;
+                }
+            } catch (error) {}
+        } else {
+            result[0].direccionOrigen = {
+            source: 'manual',
+            lat : '',
+            lon : '',
+            street: '',
+            housenumber: '',
+            postcode: '',
+            iso3166_2 : '',
+            state: '',
+            county: '',
+            suburb: '',
+            display_name: result[0].Origen,
+            // IDs ya guardados, para que no se pierdan al volver a guardar
+            ProvinciaId: null,
+            LocalidadId: null,
+            BarrioId: null,
+            }
+        }
+
+        if (result[0].DestinoJson) {
+            try {
+                const parse = JSON.parse(result[0].DestinoJson);
+                if (parse !== null && typeof parse === 'object' && !Array.isArray(parse)) {
+                    result[0].direccionDestino = parse;
+                }
+            } catch (error) {}
+        } else if (result[0].Destino) {
+            result[0].direccionDestino = {
+            source: 'manual',
+            lat : '',
+            lon : '',
+            street: '',
+            housenumber: '',
+            postcode: '',
+            iso3166_2 : '',
+            state: '',
+            county: '',
+            suburb: '',
+            display_name: result[0].Destino,
+            // IDs ya guardados, para que no se pierdan al volver a guardar
+            ProvinciaId: null,
+            LocalidadId: null,
+            BarrioId: null,
+            }
+        }
 
         return result
     }
@@ -1270,7 +1307,7 @@ export class CustodiaController extends BaseController {
                 PersonalCustodia, VehiculoCustodia)
             VALUES (@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @13, @14, @15, @16, @17, @18, @19, @20, @21, @22, @23, @24, @25, @26, @27, @28, @29)`,
                 [newCustodiaCambiosCodigo, infoCustodia.CustodiaCodigo, infoCustodia.ResponsableId, infoCustodia.ClienteId, infoCustodia.DescripcionRequirente,
-                    infoCustodia.Descripcion, infoCustodia.FechaInicio, infoCustodia.Origen, infoCustodia.FechaFin, infoCustodia.Destino, infoCustodia.CantidadModulos, infoCustodia.ImporteModulo, infoCustodia.CantidadHorasExcedente,
+                    infoCustodia.Descripcion, infoCustodia.FechaInicio, infoCustodia.direccionOrigen.display_name, infoCustodia.FechaFin, (infoCustodia.direccionDestino?.display_name || null), infoCustodia.CantidadModulos, infoCustodia.ImporteModulo, infoCustodia.CantidadHorasExcedente,
                     infoCustodia.ImporteHorasExcedente, infoCustodia.CantidadKmExcedente, infoCustodia.ImporteKmExcedente, infoCustodia.ImportePeaje, infoCustodia.ImporteFactura, infoCustodia.DescripcionFacturacion, infoCustodia.NumeroFactura, infoCustodia.EstadoCodigo,
                     infoCustodia.FechaLiquidacion, infoCustodia.AudUsuarioIng, infoCustodia.AudIpIng, infoCustodia.AudFechaIng, infoCustodia.AudUsuarioMod, infoCustodia.AudIpMod, infoCustodia.AudFechaMod,
                     JSON.stringify(listPersonal), JSON.stringify(listVehiculo)])
@@ -1391,8 +1428,13 @@ export class CustodiaController extends BaseController {
             errorCampo('ClienteId', `El campo Cliente NO puede estar vacío`)
         if (!custodiaForm.FechaInicio)
             errorCampo('FechaInicio', `El campo Fecha Inicial NO puede estar vacío`)
-        if (!custodiaForm.Origen)
-            errorCampo('Origen', `El campo Origen NO puede estar vacío`)
+        if (!custodiaForm.direccionOrigen) {
+            errorCampo('direccionOrigen', `El campo Origen NO puede estar vacío`)
+        } else {
+            const res = domicilioController.valObjDomicilio(custodiaForm.direccionOrigen)
+            if (res instanceof ClientException)
+                errorCampo('direccionOrigen', res.messageArr.join(' '))
+        }
 
         // Pares Cantidad/Importe: se marca el que falta
         const pares = [
@@ -1425,8 +1467,13 @@ export class CustodiaController extends BaseController {
                 errorCampo('', `El Importe a Facturar NO puede estar vacío para el estado seleccionado.`)
             if (!custodiaForm.FechaFin)
                 errorCampo('FechaFin', `El campo Fecha Final NO puede estar vacío para el estado seleccionado.`)
-            if (!custodiaForm.Destino)
-                errorCampo('Destino', `El campo Destino NO puede estar vacío para el estado seleccionado.`)
+            if (!custodiaForm.direccionDestino){
+                errorCampo('direccionDestino', `El campo Destino NO puede estar vacío para el estado seleccionado.`)
+            } else {
+                const res = domicilioController.valObjDomicilio(custodiaForm.direccionDestino)
+                if (res instanceof ClientException)
+                    errorCampo('direccionDestino', res.messageArr.join(' '))
+            }
             if (custodiaForm.EstadoCodigo == 4 && !custodiaForm.NumeroFactura)
                 errorCampo('NumeroFactura', `El campo Num de Factura NO puede estar vacío.`)
         }

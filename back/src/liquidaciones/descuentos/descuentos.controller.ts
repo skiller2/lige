@@ -97,7 +97,7 @@ export class DescuentosController extends BaseController {
             throw new ClientException(`Identificador de descuento ${row.tipoint} desconocido`)
             break;
         }
-        let detalle = `${row.DescuentoDescripcion} ${row.desmovimiento.trim()}`
+        let detalle = `${row.DescuentoDescripcion} ${row.desmovimiento.trim()} (${row.perdes_id})`
 
         //        if (row.desmovimiento == null || row.desmovimiento.trim() == '')
         //          throw new ClientException(`Sin descripción para el registro con id ${row.id} ${row.DescuentoDescripcion} ${row.ApellidoNombre} `,row)
