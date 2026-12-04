@@ -208,12 +208,6 @@ export class ProductosComponent {
     this.gridOptions.editCommandHandler = async (row: any, column: any, editCommand: EditCommand) => {
       editCommand.execute()
 
-      if (row.ProductoCodigoOld && row.ProductoCodigoOld != row.ProductoCodigo) {
-        editCommand.undo()
-        this.notification.warning(`Advertencia`, ` El Código no puede ser modificado de registro existente. Se debera eliminar y crear uno nuevo con el Código correcto.`);
-        return
-      }
-
       // Marcar si el registro está completo
       row.isfull = this.isRowComplete(row) ? 1 : 2
       row.isDirty = true

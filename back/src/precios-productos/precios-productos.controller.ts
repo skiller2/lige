@@ -921,8 +921,11 @@ LEFT JOIN ClienteFacturacion fac
                 dataResultado = { action: 'I' }
                 message = "Carga de nuevo Registro exitoso"
             } else {
-                // Es una actualización, el código no cambia
-                await this.validateFormProducto({ ...row, ProductoCodigo: ProductoCodigoOld }, 'U', queryRunner);
+                if (row.ProductoCodigo != ProductoCodigoOld) {
+                    throw new ClientException('El Código no puede ser modificado de registro existente. Se debera eliminar y crear uno nuevo con el Código correcto.');
+                }
+
+                await this.validateFormProducto(row, 'U', queryRunner);
 
                 await queryRunner.query(`
                     UPDATE Producto SET
