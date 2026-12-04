@@ -8,7 +8,8 @@
       [options]="gridOptions" [dataset]="data()"
       (onAngularGridCreated)="angularGridReady($event)"
       (onSelectedRowsChanged)="handleSelectedRowsChanged($event)"
-      (onCellChange)="onCellChanged($event)">
+      (onCellChange)="onCellChanged($event)"
+      (onBeforeEditCell)="handleOnBeforeEditCell($event)">
       </angular-slickgrid>
   </div>
   }

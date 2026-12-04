@@ -229,6 +229,17 @@ export class ProductosComponent {
   async onCellChanged(e: any) {
   }
 
+  // El código solo se carga en registros nuevos; en los existentes es de solo lectura
+  handleOnBeforeEditCell(e: Event) {
+    const { column, item } = (<CustomEvent>e).detail.args
+
+    if (column.id == 'ProductoCodigo' && item.ProductoCodigoOld) {
+      e.stopImmediatePropagation();
+      return false;
+    }
+    return true
+  }
+
   grid = resource({
     params: () => ({options: this.listOptions(), refresh: this.refreshGrid() }),
     loader: async ({ params }) => {
@@ -357,8 +368,14 @@ export class ProductosComponent {
 
   async deleteItem() {
     try {
-      await firstValueFrom(this.apiService.deleteProducto(this.editProductoCodigo()))
-      this.refreshGrid.update(v => v + 1);
+      const ProductoCodigo = this.editProductoCodigo()
+      await firstValueFrom(this.apiService.deleteProducto(ProductoCodigo))
+      // Solo se quita la fila eliminada, sin recargar la grilla
+      this.angularGrid.gridService.deleteItemById(ProductoCodigo)
+      if (this.activeRowId === ProductoCodigo) this.activeRowId = null
+      this.editProductoCodigo.set('')
+      this.addNewItem('bottom')
+      this.refreshPendientes()
     } catch (error) {}
   }
 
