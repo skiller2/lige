@@ -198,7 +198,6 @@ export class TableOrdenVentaComponent implements OnInit {
         Object.assign(componentOutput.componentRef.instance, {
           link: '/ges/carga_asistencia',
           params: {
-            ObjetivoId: dataContext.ObjetivoId ?? 0,
             ClienteId: dataContext.ClienteId,
             ClienteElementoDependienteId: dataContext.ClienteElementoDependienteId,
             anio: dataContext.PeriodoAnio,
