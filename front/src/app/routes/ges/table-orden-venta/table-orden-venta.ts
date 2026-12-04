@@ -169,7 +169,7 @@ export class TableOrdenVentaComponent implements OnInit {
     this.listOptions.set(options);
     const filtros = Array.isArray(options.filtros) ? options.filtros : [];
     const initialFiltersApplied = this.startFilters().every(startFilter =>
-      filtros.some((filtro: any) => filtro.inicial === true && filtro.index === startFilter.index)
+      filtros.some((filtro: any) => filtro.index === startFilter.index)
     );
     if (!this.filtersReady() && initialFiltersApplied) this.filtersReady.set(true);
   }

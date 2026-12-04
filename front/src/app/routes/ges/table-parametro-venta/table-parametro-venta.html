@@ -2,7 +2,7 @@
 
   <ng-container>
     <shared-filtro-builder [fieldsToSelect]="columns()" [startFilters]="startFilters()"
-      [keyLocalstorage]="constructor.name" [(options)]="listOptions" />
+      keyLocalstorage="TableParametroVentaComponent" [(options)]="listOptions" />
 
     <div class="gridContainerCondVenta container-fluid">
       @if (columns().length){

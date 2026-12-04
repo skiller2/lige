@@ -116,16 +116,20 @@ export class FiltroBuilderComponent implements ControlValueAccessor {
   private loggingEffect = effect(() => {
     if (this.fieldsToSelect() && this.startFilters()) {
 
-
-      for (const filter of this.startFilters()) {
-        this.addFilter(filter.index, filter.condition, filter.operator, filter.value, filter.label || '', filter.closeable ?? true, true)
-      }
       let storedFilters = []
       try {
         const storageKey = this.getUserStorageKey();
         if (storageKey != '')
           storedFilters = JSON.parse(localStorage.getItem(storageKey) || 'null') || []
       } catch (error) { }
+
+      for (const filter of this.startFilters()) {
+        // Un filtro inicial que el usuario puede quitar se reemplaza por el que guardó para la misma columna
+        const isCloseable = filter.closeable ?? true
+        const hasStoredSameColumn = storedFilters.some((stored: any) => stored.index === filter.index)
+        if (isCloseable && hasStoredSameColumn) continue
+        this.addFilter(filter.index, filter.condition, filter.operator, filter.value, filter.label || '', filter.closeable ?? true, true)
+      }
       for (const filter of storedFilters) {
         this.addFilter(filter.index, filter.condition, filter.operador, filter.valor, filter.label || '', filter.closeable, false)
       }
