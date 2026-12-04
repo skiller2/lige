@@ -37,6 +37,10 @@ cursoRouter.get('/searchModalidadCursoId/:id', [authMiddleware.verifyToken, auth
   cursoController.searchModalidadCursoId(req, res, next)
 })
 
+cursoRouter.get("/auditoria/:CursoHabilitacionId", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gAuditoria'])], (req, res, next) => {
+  cursoController.getCursoAuditoria(req, res, next);
+});
+
 cursoRouter.post('/setcurso', [authMiddleware.verifyToken, authMiddleware.hasGroup(['gPersonal'])], (req, res, next) => { 
   cursoController.setCurso(req, res, next)
 })
@@ -44,6 +48,3 @@ cursoRouter.post('/setcurso', [authMiddleware.verifyToken, authMiddleware.hasGro
 cursoRouter.delete("/", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gPersonal'])], (req, res, next) => {
   cursoController.deleteCurso(req, res, next);
 });
-
-
-  

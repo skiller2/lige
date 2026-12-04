@@ -1,7 +1,6 @@
 import { NzDrawerPlacement } from 'ng-zorro-antd/drawer';
 import { SHARED_IMPORTS } from '@shared';
 import { Component, ChangeDetectionStrategy, model, input, computed, inject, signal, output, effect, viewChild } from '@angular/core';
-import { FormBuilder } from '@angular/forms';
 import { NzUploadModule } from 'ng-zorro-antd/upload';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../services/api.service';
@@ -62,6 +61,7 @@ export class EstudiosDrawerComponent {
   visible = model<boolean>(false)
   onRefreshEstudio = output<void>();
   uploading$ = new BehaviorSubject({ loading: false, event: null });
+  auditoriaFilas = signal<any[]>([])
 
   fileUploadComponent = viewChild.required(FileUploadComponent);
   PersonalEstudioPagina1Id = signal(0)
@@ -145,7 +145,7 @@ export class EstudiosDrawerComponent {
         this.fileUploadComponent().LoadArchivosAnteriores(this.PersonalEstudioPagina1Id())
         this.onRefreshEstudio.emit()
       } catch (e:any) {
-        console.log('fieldErrors: ', e.error?.data?.fieldErrors);
+        // console.log('fieldErrors: ', e.error?.data?.fieldErrors);
         return this.apiService.formBackendErrors(form, e.error?.data?.fieldErrors);
       } finally {
         this.isSaving.set(false)
@@ -161,5 +161,29 @@ export class EstudiosDrawerComponent {
 
     this.visible.set(false)
     this.onRefreshEstudio.emit()
+  }
+
+  // Petición individual al hacer clic: el back valida el grupo gSistemas
+  async loadAuditoria() {
+    // Se limpia para que no se vea la auditoría del descuento abierto antes
+    if (!this.PersonalId() || !this.PersonalEstudioId()){
+      this.auditoriaFilas.set([])
+      return
+    } 
+    try {
+      const res = await firstValueFrom(this.apiService.getEstudioAuditoria(this.PersonalId(), this.PersonalEstudioId()))
+      
+      if (!res || res.length == 0) {
+        this.auditoriaFilas.set([])
+        return
+      } else {
+        this.auditoriaFilas.set([
+          { Evento: 'Alta', Usuario: res[0].AudUsuarioIng, Fecha: res[0].AudFechaIng, Ip: res[0].AudIpIng },
+          { Evento: 'Última modificación', Usuario: res[0].AudUsuarioMod, Fecha: res[0].AudFechaMod, Ip: res[0].AudIpMod }
+        ])
+      }
+    } catch (e:any) {
+      this.auditoriaFilas.set([])
+    }
   }
 }

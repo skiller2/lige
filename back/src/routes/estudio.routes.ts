@@ -35,5 +35,9 @@ estudioRouter.get('/:PersonalId/:PersonalEstudioId', [authMiddleware.verifyToken
 estudioRouter.post("/delete", [authMiddleware.verifyToken, authMiddleware.hasAuthByDocId(), authMiddleware.hasGroup(['gPersonal'])], (req, res, next) => {
     estudioController.deleteEstudio(req, res, next);
   });
+
+estudioRouter.get("/auditoria/:PersonalId/:PersonalEstudioId", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gAuditoria'])], (req, res, next) => {
+    estudioController.getEstudioAuditoria(req, res, next);
+  });
   
   

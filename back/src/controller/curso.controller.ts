@@ -303,11 +303,11 @@ export class CursoController extends BaseController {
     try {
       const cursos = await queryRunner.query(
         `SELECT 
-           ROW_NUMBER() OVER (ORDER BY cur.CursoHabilitacionId) as id
+           ROW_NUMBER() OVER (ORDER BY cur.CursoHabilitacionId) AS id
         ,cur.CursoHabilitacionId
-        , cur.CursoHabilitacionDescripcion
+        , TRIM(cur.CursoHabilitacionDescripcion) AS CursoHabilitacionDescripcion
         ,cur.CursoHabilitacionCodigo
-        , cur.CursoHabilitacionCantidadHoras
+        , TRIM(cur.CursoHabilitacionCantidadHoras) AS CursoHabilitacionCantidadHoras
         , cur.CursoHabilitacionInstructor
         , cur.CursoHabilitacionVigencia
         ,cencap.CentroCapacitacionRazonSocial
@@ -393,10 +393,8 @@ export class CursoController extends BaseController {
     const ip = this.getRemoteAddress(req);
 
     const queryRunner = await getConnection(res.locals.userName)
-
-    await queryRunner.startTransaction();
-
     try {
+      await queryRunner.startTransaction();
 
       await this.validateFormCursos(req.body)
 
@@ -406,15 +404,18 @@ export class CursoController extends BaseController {
 
         await queryRunner.query(`
           UPDATE CursoHabilitacion SET
-             CursoHabilitacionDescripcion = @0,
-             CursoHabilitacionCodigo = @1,
-             CursoHabilitacionCantidadHoras = @2,
-             CursoHabilitacionInstructor = @3,
-             CursoHabilitacionVigencia = @4,
-             ModalidadCursoCodigo = @5,
-             CursoHabilitacionCentroCapacitacionId = @6,
-             CursoHabilitacionCentroCapacitacionSedeId = @7
-          WHERE CursoHabilitacionId = @8
+            CursoHabilitacionDescripcion = @0,
+            CursoHabilitacionCodigo = @1,
+            CursoHabilitacionCantidadHoras = @2,
+            CursoHabilitacionInstructor = @3,
+            CursoHabilitacionVigencia = @4,
+            ModalidadCursoCodigo = @5,
+            CursoHabilitacionCentroCapacitacionId = @6,
+            CursoHabilitacionCentroCapacitacionSedeId = @7,
+            AudFechaMod = @8,
+            AudIpMod = @9,
+            AudUsuarioMod = @10
+          WHERE CursoHabilitacionId = @11
         `, [
           CursoHabilitacionDescripcion,
           CursoHabilitacionCodigo,
@@ -424,6 +425,9 @@ export class CursoController extends BaseController {
           ModalidadCursoCodigo,
           CentroCapacitacionId,
           CentroCapacitacionSedeId,
+          new Date(),
+          ip,
+          usuario,
           CursoHabilitacionIdForEdit
         ]);
 
@@ -433,7 +437,8 @@ export class CursoController extends BaseController {
         const existCursoHabilitacion = await queryRunner.query(`SELECT CursoHabilitacionId FROM CursoHabilitacion WHERE CursoHabilitacionCodigo = @0`, [CursoHabilitacionCodigo])
 
         if (existCursoHabilitacion.length > 0) {
-          throw new ClientException(`El código ${CursoHabilitacionCodigo} ya existe.`)
+          throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors: [{ fieldTree: `CursoHabilitacionCodigo`, kind: 'server', message: `El código ya existe.` }] })
+          // throw new ClientException(`El código ${CursoHabilitacionCodigo} ya existe.`)
         }
 
         await queryRunner.query(`
@@ -447,9 +452,11 @@ export class CursoController extends BaseController {
            CursoHabilitacionVigencia,
            ModalidadCursoCodigo,
            CursoHabilitacionCentroCapacitacionId,
-           CursoHabilitacionCentroCapacitacionSedeId
+           CursoHabilitacionCentroCapacitacionSedeId,
+           AudFechaIng, AudIpIng, AudUsuarioIng,
+           AudFechaMod, AudIpMod, AudUsuarioMod
         ) VALUES (
-           @0, @1, @2, @3, @4, @5, @6, @7, @8, @9
+           @0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @10, @11, @12
         )`, [
           CursoHabilitacionDescripcion,
           null, // CursoHabilitacionInactivo
@@ -460,7 +467,10 @@ export class CursoController extends BaseController {
           CursoHabilitacionVigencia,
           ModalidadCursoCodigo,
           CentroCapacitacionId,
-          CentroCapacitacionSedeId
+          CentroCapacitacionSedeId,
+          new Date(),
+          ip,
+          usuario,
         ]);
 
         result = await queryRunner.query(`SELECT CursoHabilitacionId FROM CursoHabilitacion WHERE CursoHabilitacionCodigo = @0`, [CursoHabilitacionCodigo])
@@ -480,35 +490,39 @@ export class CursoController extends BaseController {
   }
 
   async validateFormCursos(req: any) {
+    const fieldErrors:any[] = []
 
     const { CursoHabilitacionCodigo, CursoHabilitacionId, CursoHabilitacionDescripcion, CursoHabilitacionCantidadHoras,
       CursoHabilitacionVigencia, ModalidadCursoCodigo, CursoHabilitacionInstructor,
       CentroCapacitacionId, CentroCapacitacionSedeId } = req
 
     // if (!CursoHabilitacionCodigo) {
-    //   throw new ClientException(`Debe completar el campo 'Código'.`)
+    //   fieldErrors.push({ fieldTree: `CursoHabilitacionCodigo`, kind: 'server', message: 'Código es obligatorio.' })
     // }
     if (!CursoHabilitacionDescripcion) {
-      throw new ClientException(`Debe completar el campo 'Descripcion' del curso.`)
+      fieldErrors.push({ fieldTree: `CursoHabilitacionDescripcion`, kind: 'server', message: 'Descripcion es obligatorio.' })
     }
     // if (!CursoHabilitacionCantidadHoras || CursoHabilitacionCantidadHoras <= 0) {
-    //   throw new ClientException(`Debe completar el campo Cantidad de Horas y debe ser mayor a 0.`)
+    //   fieldErrors.push({ fieldTree: `CursoHabilitacionCantidadHoras`, kind: 'server', message: 'Cantidad de Horas es obligatorio y debe ser mayor a 0.' })
     // }
     if (!CursoHabilitacionVigencia || CursoHabilitacionVigencia <= 0) {
-      throw new ClientException(`Debe completar el campo 'Vigencia'.`)
+      fieldErrors.push({ fieldTree: `CursoHabilitacionVigencia`, kind: 'server', message: 'Vigencia es obligatorio.' })
     }
     if (!ModalidadCursoCodigo) {
-      throw new ClientException(`Debe completar el campo 'Modalidad'.`)
+      fieldErrors.push({ fieldTree: `ModalidadCursoCodigo`, kind: 'server', message: 'Modalidad es obligatorio.' })
     }
     // if (!CursoHabilitacionInstructor) {
-    //   throw new ClientException(`Debe completar el campo 'Instructor'.`)
+    //   fieldErrors.push({ fieldTree: `CursoHabilitacionInstructor`, kind: 'server', message: 'Instructor es obligatorio.' })
     // }
     // if (!CentroCapacitacionId) {
-    //   throw new ClientException(`Debe completar el campo 'Centro de Capacitación'.`)
+    //   fieldErrors.push({ fieldTree: `CentroCapacitacionId`, kind: 'server', message: 'Centro de Capacitación es obligatorio.' })
     // }
     // if (!CentroCapacitacionSedeId) {
-    //   throw new ClientException(`Debe completar el campo 'Sede del Centro de Capacitación'.`)
+    //   fieldErrors.push({ fieldTree: `CentroCapacitacionSedeId`, kind: 'server', message: 'Sede del Centro de Capacitación es obligatorio.' })
     // }
+
+    if (fieldErrors.length > 0)
+      throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors })
   }
 
 
@@ -527,6 +541,34 @@ export class CursoController extends BaseController {
       this.jsonRes({}, res, 'Borrado Exitoso')
     } catch (error) {
       await this.rollbackTransaction(queryRunner)
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Datos de auditoría (alta / última modificación), para el botón de auditoría del drawer
+  async getCursoAuditoria(req: any, res: Response, next: NextFunction) {
+    const CursoHabilitacionId = Number(req.params.CursoHabilitacionId)
+    if (!CursoHabilitacionId) return this.jsonRes(null, res)
+
+    const queryRunner = await getConnection(res.locals.userName);
+    try {
+      const auditoria = await queryRunner.query(
+        `SELECT 
+          cur.CursoHabilitacionId
+          ,cur.AudUsuarioIng
+          ,cur.AudFechaIng
+          ,cur.AudIpIng
+          ,cur.AudUsuarioMod
+          ,cur.AudFechaMod
+          ,cur.AudIpMod
+        FROM CursoHabilitacion cur
+        WHERE cur.CursoHabilitacionId = @0`, [CursoHabilitacionId]
+      )
+
+      return this.jsonRes(auditoria, res);
+    } catch (error) {
       return next(error)
     } finally {
       await queryRunner.release()
