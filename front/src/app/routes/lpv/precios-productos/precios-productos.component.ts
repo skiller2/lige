@@ -11,7 +11,6 @@ import { SearchService } from '../../../../app/services/search.service';
 import { FiltroBuilderComponent } from '../../../shared/filtro-builder/filtro-builder.component';
 import { columnTotal, totalRecords } from "../../../shared/custom-search/custom-search"
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzNotificationService } from 'ng-zorro-antd/notification';
 import { SelectSearchComponent } from "../../../shared/select-search/select-search.component"
 import { Component, signal, inject, computed, resource, viewChild } from '@angular/core';
 import { EditorClienteComponent } from '../../../shared/editor-cliente/editor-cliente';
@@ -43,7 +42,6 @@ export class PreciosProductosComponent {
   private searchService = inject(SearchService)
   private angularUtilService = inject(AngularUtilService)
   private readonly messageSrv = inject(NzMessageService);
-  private notification = inject(NzNotificationService)
   private route = inject(ActivatedRoute);
   tab = toSignal(this.route.paramMap.pipe(map(p => p.get('tab') ?? '')), { initialValue: '' })
   // Solapa Productos: sus botones se muestran en la fila de arriba, en el lugar de los de precios
@@ -393,15 +391,12 @@ export class PreciosProductosComponent {
     if (!item.ProductoPrecioId)
       return true
 
-    if (column.id == 'Importe' || column.id == 'PeriodoDesdeAplica') {
-      if (!item.Cliente?.id) {
-        // La grilla dispara onBeforeEditCell varias veces por clic: con nzKey se muestra un solo aviso
-        this.notification.warning('Advertencia', 'No se puede modificar un registro cuyo Cliente está vacío', { nzKey: 'precio-sin-cliente' })
-        e.stopImmediatePropagation();
-        return false;
-      }
+    if (column.id == 'Importe')
       return true
-    }
+
+    // Sin cliente solo se permite modificar el Importe
+    if (column.id == 'PeriodoDesdeAplica' && item.Cliente?.id)
+      return true
 
     e.stopImmediatePropagation();
     return false;

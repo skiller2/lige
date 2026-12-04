@@ -343,7 +343,6 @@ LEFT JOIN ClienteFacturacion fac
 
             if (ProductoPrecioId) {
                 // UPDATE: la fila ya tiene ProductoPrecioId
-                if (!ClienteId) throw new ClientException('No se puede modificar un registro cuyo Cliente está vacío')
 
                 // Verificar que exista el registro que se está editando
                 const registroAnterior = await queryRunner.query(`
