@@ -440,6 +440,7 @@ export class AsistenciaController extends BaseController {
         const ordenDs = await ordenVentaController.getOrdenVentaQuery(queryRunner, NroOrdenVenta)
         const ImporteTotalAFacturar = ordenDs.items.reduce(
           (total: number, item: any) => total + (Number(item.Cantidad ?? 0) * Number(item.ImporteUnitario ?? 0) * (1 - (Number(item.Bonificacion) || 0) / 100)), 0)
+          + (Number(ordenDs.Redondeo) || 0)
         await queryRunner.query(`UPDATE OrdenVenta SET ImporteTotalAFacturar=@1 WHERE NroOrdenVenta=@0`, [NroOrdenVenta, ImporteTotalAFacturar])
       } else {  // Tengo que crear la Orden de Venta desde 0
         let items = []
@@ -464,7 +465,7 @@ export class AsistenciaController extends BaseController {
           }
 
 
-          await ordenVentaController.setOrdenVentaQuery(anio, mes, ClienteId, ClienteElementoDependienteId, 0, items, [], Observaciones, DescripcionFacturacion, 'PEN', queryRunner, usuario, ip, ahora)
+          await ordenVentaController.setOrdenVentaQuery(anio, mes, ClienteId, ClienteElementoDependienteId, 0, items, [], Observaciones, DescripcionFacturacion, null, 'PEN', queryRunner, usuario, ip, ahora)
         }
       }
       return Observaciones

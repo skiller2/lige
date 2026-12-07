@@ -61,6 +61,7 @@ export interface OrdenVentaForm {
   EstadoOrdenVentaCodigo: string,
   Observaciones: string;
   DescripcionFacturacion: string;
+  Redondeo: string;
   items: Producto[];
   comprobantes: Comprobante[]
 }
@@ -134,6 +135,7 @@ export class OrdenVentaFormComponent {
     ClienteElementoDependienteId: Number(this.ClienteElementoDependienteId()),
     Observaciones: '',
     DescripcionFacturacion: '',
+    Redondeo: '',
     items: [structuredClone(this.defaultProducto)],
     comprobantes: [structuredClone(this.defaultComprobante)],
   }
@@ -147,6 +149,7 @@ export class OrdenVentaFormComponent {
     disabled(p.ObjetivoId, ({ valueOf }) => ESTADOS_NO_MODIFICABLES.includes(String(valueOf(p.EstadoOrdenVentaCodigo) ?? '').trim()))
     disabled(p.Observaciones, ({ valueOf }) => ESTADOS_NO_MODIFICABLES.includes(String(valueOf(p.EstadoOrdenVentaCodigo) ?? '').trim()))
     disabled(p.DescripcionFacturacion, ({ valueOf }) => ESTADOS_NO_MODIFICABLES.includes(String(valueOf(p.EstadoOrdenVentaCodigo) ?? '').trim()))
+    disabled(p.Redondeo, ({ valueOf }) => ESTADOS_NO_MODIFICABLES.includes(String(valueOf(p.EstadoOrdenVentaCodigo) ?? '').trim()))
     disabled(p.items, ({ valueOf }) => ESTADOS_NO_MODIFICABLES.includes(String(valueOf(p.EstadoOrdenVentaCodigo) ?? '').trim()))
     required(p.EstadoOrdenVentaCodigo, { message: 'Estado es requerido' })
     applyEach(p.items, (productoPath) => {
@@ -189,7 +192,10 @@ export class OrdenVentaFormComponent {
   )
 
   importes = computed(() => this.ordenVenta().items.map(item => Number(item.Cantidad) * Number(item.ImporteUnitario) * (1 - (Number(item.Bonificacion) || 0) / 100)))
-  totalImporteOrdenVenta = computed(() => this.importes().reduce((sum, valor) => sum + valor, 0));
+  // ngx-mask convierte el "-" solo en NaN y al reescribir el input lo borra; se conserva el "-" hasta que se escriba el número
+  redondeoOutput = (valor: any) => Number.isNaN(valor) ? '-' : valor
+
+  totalImporteOrdenVenta = computed(() => this.importes().reduce((sum, valor) => sum + valor, 0) + (Number(this.ordenVenta().Redondeo) || 0));
 
   textFacturaTemplate = 'Opciones: {Producto}; {PeriodoMes}; {PeriodoAnio}; {CantidadHoras}; {ImporteUnitario}; {ImporteTotal}';
 

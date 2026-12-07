@@ -461,7 +461,7 @@ export class OrdenVentaController extends BaseController {
 
   async getOrdenVentaQuery(queryRunner: QueryRunner, NroOrdenVenta: number) {
     const ordenDs = await queryRunner.query(`SELECT ord.NroOrdenVenta, ord.ClienteId, ord.ClienteElementoDependienteId,
-        ord.PeriodoAnio,ord.PeriodoMes, ord.EstadoOrdenVentaCodigo, ord.Observaciones, ord.DescripcionFacturacion, est.Descripcion, obj.ObjetivoId
+        ord.PeriodoAnio,ord.PeriodoMes, ord.EstadoOrdenVentaCodigo, ord.Observaciones, ord.DescripcionFacturacion, ord.Redondeo, est.Descripcion, obj.ObjetivoId
         FROM OrdenVenta ord
         JOIN Objetivo obj ON obj.ClienteId=ord.ClienteId AND obj.ClienteElementoDependienteId=ord.ClienteElementoDependienteId
         JOIN EstadoOrdenVenta est ON est.EstadoOrdenVentaCod = ord.EstadoOrdenVentaCodigo
@@ -510,6 +510,7 @@ export class OrdenVentaController extends BaseController {
           WHERE com.NroOrdenVenta =@0
         `, [NroOrdenVenta])
 
+    ordenDs[0].Redondeo = ordenDs[0].Redondeo ?? ''
     ordenDs[0].items = items
     ordenDs[0].comprobantes = comprobantes
     ordenDs[0].Periodo = new Date(ordenDs[0].PeriodoAnio, ordenDs[0].PeriodoMes - 1, 1)
@@ -554,9 +555,10 @@ export class OrdenVentaController extends BaseController {
         throw new ClientException('No existe plantilla')
       const ordenDs = await this.getOrdenVentaQuery(queryRunner, NroOrdenVentaBase)
       ordenDs.NroOrdenVenta = 0
-      // No hereda estado ni comprobantes
+      // No hereda estado, comprobantes ni redondeo
       ordenDs.EstadoOrdenVentaCodigo = ESTADO_ORDEN_VENTA_INICIAL
       ordenDs.comprobantes = []
+      ordenDs.Redondeo = ''
       ordenDs.PeriodoAnio = anio
       ordenDs.PeriodoMes = mes
       ordenDs.Periodo = new Date(anio, mes - 1, 1)
@@ -800,7 +802,7 @@ export class OrdenVentaController extends BaseController {
     }
   }
 
-  async setOrdenVentaQuery(PeriodoAnio: number, PeriodoMes: number, ClienteId: number, ClienteElementoDependienteId: number, NroOrdenVenta: number, items: any[], comprobantes: any[], Observaciones: string, DescripcionFacturacion: string, EstadoOrdenVentaCodigo: string, queryRunner: QueryRunner, usuario: string, ip: string, ahora: Date) {
+  async setOrdenVentaQuery(PeriodoAnio: number, PeriodoMes: number, ClienteId: number, ClienteElementoDependienteId: number, NroOrdenVenta: number, items: any[], comprobantes: any[], Observaciones: string, DescripcionFacturacion: string, Redondeo: number | null, EstadoOrdenVentaCodigo: string, queryRunner: QueryRunner, usuario: string, ip: string, ahora: Date) {
     if (!EstadoOrdenVentaCodigo)
       EstadoOrdenVentaCodigo = ESTADO_ORDEN_VENTA_INICIAL
 
@@ -862,13 +864,15 @@ export class OrdenVentaController extends BaseController {
         // La bonificación es un porcentaje que se descuenta del importe del ítem
         ImporteTotalAFacturar += Number(item.Cantidad ?? 0) * Number(item.ImporteUnitario ?? 0) * (1 - (Number(item.Bonificacion) || 0) / 100)
       }
+      // El redondeo puede ser negativo, positivo, 0 o null
+      ImporteTotalAFacturar += Number(Redondeo) || 0
 
       if (NroOrdenVenta) {
         await queryRunner.query(`
             UPDATE OrdenVenta SET ImporteTotalAFacturar=@1, EstadoOrdenVentaCodigo=@2, Observaciones=@3,
-            AudFechaMod = @4, AudUsuarioMod = @5, AudIpMod = @6, DescripcionFacturacion = @7
+            AudFechaMod = @4, AudUsuarioMod = @5, AudIpMod = @6, DescripcionFacturacion = @7, Redondeo = @8
             WHERE NroOrdenVenta = @0
-          `, [NroOrdenVenta, ImporteTotalAFacturar, EstadoOrdenVentaCodigo, Observaciones, ahora, usuario, ip, DescripcionFacturacion]);
+          `, [NroOrdenVenta, ImporteTotalAFacturar, EstadoOrdenVentaCodigo, Observaciones, ahora, usuario, ip, DescripcionFacturacion, Redondeo]);
 
       } else {
         const proximo = await queryRunner.query(
@@ -880,11 +884,11 @@ export class OrdenVentaController extends BaseController {
               NroOrdenVenta, ClienteId, ClienteElementoDependienteId, PeriodoMes, PeriodoAnio,
               ImporteTotalAFacturar, EstadoOrdenVentaCodigo, Observaciones,
               UnificacionFactura, GeneracionFacturaReqCliente,
-              AudFechaIng, AudFechaMod, AudUsuarioIng, AudUsuarioMod, AudIpIng, AudIpMod, DescripcionFacturacion
-            ) VALUES (@0, @1, @2, @3, @4, @5, @6, @7, 0, 0, @8, @8, @9, @9, @10, @10, @11)
+              AudFechaIng, AudFechaMod, AudUsuarioIng, AudUsuarioMod, AudIpIng, AudIpMod, DescripcionFacturacion, Redondeo
+            ) VALUES (@0, @1, @2, @3, @4, @5, @6, @7, 0, 0, @8, @8, @9, @9, @10, @10, @11, @12)
           `, [
           NroOrdenVenta, ClienteId, ClienteElementoDependienteId, PeriodoMes, PeriodoAnio,
-          ImporteTotalAFacturar, EstadoOrdenVentaCodigo, Observaciones, ahora, usuario, ip, DescripcionFacturacion
+          ImporteTotalAFacturar, EstadoOrdenVentaCodigo, Observaciones, ahora, usuario, ip, DescripcionFacturacion, Redondeo
         ]);
       }
 
@@ -948,6 +952,7 @@ export class OrdenVentaController extends BaseController {
     const itemsTmp: any[] = Array.isArray(req.body.items) ? req.body.items : [];
     const Observaciones = req.body.Observaciones ?? null;
     const DescripcionFacturacion = req.body.DescripcionFacturacion ?? null;
+    const Redondeo = cargado(req.body.Redondeo) ? Number(req.body.Redondeo) : null;
     let EstadoOrdenVentaCodigo = String(req.body.EstadoOrdenVentaCodigo ?? '').trim();
     const comprobantesTmp = Array.isArray(req.body.comprobantes) ? req.body.comprobantes : [];
     let NroOrdenVenta = req.body.NroOrdenVenta ?? null;
@@ -972,6 +977,9 @@ export class OrdenVentaController extends BaseController {
 
       if (!EstadoOrdenVentaCodigo)
         fieldErrors.push({ fieldTree: ``, kind: 'server', message: 'El estado es obligatorio' })
+
+      if (Redondeo !== null && !Number.isFinite(Redondeo))
+        fieldErrors.push({ fieldTree: `Redondeo`, kind: 'server', message: `El redondeo '${req.body.Redondeo}' no es un número válido` })
 
       // Por ítem, con el índice de la pantalla para marcar el campo
       for (const [indice, item] of itemsTmp.entries()) {
@@ -1032,7 +1040,7 @@ export class OrdenVentaController extends BaseController {
 
 
 
-      const ov = await this.setOrdenVentaQuery(PeriodoAnio, PeriodoMes, ClienteId, ClienteElementoDependienteId, NroOrdenVenta, items, comprobantes, Observaciones, DescripcionFacturacion, EstadoOrdenVentaCodigo, queryRunner, usuario, ip, ahora)
+      const ov = await this.setOrdenVentaQuery(PeriodoAnio, PeriodoMes, ClienteId, ClienteElementoDependienteId, NroOrdenVenta, items, comprobantes, Observaciones, DescripcionFacturacion, Redondeo, EstadoOrdenVentaCodigo, queryRunner, usuario, ip, ahora)
       NroOrdenVenta = ov.NroOrdenVenta
       EstadoOrdenVentaCodigo = ov.EstadoOrdenVentaCodigo
 
