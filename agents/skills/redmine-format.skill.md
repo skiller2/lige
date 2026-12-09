@@ -84,10 +84,6 @@ h2. No Alcance
 
 * [item]
 
-h2. Requerimientos Funcionales
-
-* [item]
-
 h2. Requerimientos Tecnicos
 
 * *Controller/Servicio backend*: @NombreController@
@@ -96,7 +92,7 @@ h2. Requerimientos Tecnicos
 * *Endpoint*: @GET /api/ruta@ o [A DEFINIR]
 * *Tablas DB involucradas*: @NombreTabla@ o [A DEFINIR]
 
-h2. Queries / Scripts adjuntos
+h2. Queries / Scripts adjuntos (solo si el usuario los provee)
 
 <pre>
 -- [Si el usuario proveyó SQL u otro código, insertarlo aquí]
@@ -112,19 +108,9 @@ h2. Criterios de Aceptacion
 * [x] criterio 1
 * [x] criterio 2
 
-h2. Riesgos / Dependencias
+h2. Dependencias (solo si hay)
 
-* *Dependencia*: [descripcion] [A COMPLETAR / A DEFINIR]
-* *Riesgo*: [descripcion]
-
-h2. Checklist para Desarrollo
-
-* [ ] tarea 1
-* [ ] tarea 2
-
-h2. Notas
-
-* [A COMPLETAR]: [campo pendiente]
+* *Dependencia*: [descripcion] [A DEFINIR]
 ```
 
 ## Comportamiento

@@ -83,7 +83,7 @@ h2. Criterios de Aceptacion
 ---
 
 ## Comportamiento
-- Generar al menos 5 criterios por ticket de mediana complejidad.
-- Siempre incluir al menos: 1 criterio UI, 1 de datos/backend, 1 de DB (si aplica), 1 de seguridad, 1 edge case.
+- Generar solo los criterios que apliquen al ticket; no hay cantidad minima.
+- No agregar categorias (seguridad, DB, edge case, etc.) si el ticket no las involucra.
 - Si un campo esta [A DEFINIR], generar el criterio con el placeholder visible para que el analista lo complete.
 - No mezclar criterios de UI con criterios de DB en el mismo punto.
