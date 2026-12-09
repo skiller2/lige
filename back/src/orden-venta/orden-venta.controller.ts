@@ -334,6 +334,7 @@ export class OrdenVentaController extends BaseController {
           ord.EstadoOrdenVentaCodigo,
           ${sqlEstadoOrden} AS Estado,
           ISNULL(ord.ImporteTotalAFacturar,0) AS ImporteTotalAFacturar,
+          ord.Redondeo,
           comov.Comprobantes, comov.TotalFacturado,
           det.Detalle,
           horas.CantidadHoras,

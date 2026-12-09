@@ -93,18 +93,24 @@ export class TableOrdenVentaComponent implements OnInit {
         // Detalle de ítems: un renglón por ítem (cantidad x producto = total); en Excel, el mismo texto con un ítem por línea
         const detalleCol = cols.find((col: Column) => col.id === 'Detalle');
         if (detalleCol) {
-          detalleCol.formatter = (_row: number, _cell: number, value: any) => {
-            const items = parseDetalle(value);
-            if (!items.length) return '';
-            return items.map(item =>
+          detalleCol.formatter = (_row: number, _cell: number, value: any, _col: Column, dataContext: any) => {
+            const lineas = parseDetalle(value).map(item =>
               `<div class="det-ov-item">${formatCantidad(item.Cantidad)} x ${escapeHtml(item.Producto)} = ${formatTotal(item.Total)}</div>`
-            ).join('');
+            );
+            // El redondeo va como una línea más del detalle, solo si existe
+            if (dataContext.Redondeo != null)
+              lineas.push(`<div class="det-ov-item">Redondeo = ${formatTotal(dataContext.Redondeo)}</div>`);
+            return lineas.join('');
           };
           detalleCol.exportWithFormatter = true;
-          detalleCol.exportCustomFormatter = (_row: number, _cell: number, value: any) =>
-            parseDetalle(value)
-              .map(item => `${formatCantidadTexto(item.Cantidad)} x ${item.Producto ?? ''} = ${formatTotal(item.Total)}`)
-              .join('\n');
+          detalleCol.exportCustomFormatter = (_row: number, _cell: number, value: any, _col: Column, dataContext: any) => {
+            const lineas = parseDetalle(value)
+              .map(item => `${formatCantidadTexto(item.Cantidad)} x ${item.Producto ?? ''} = ${formatTotal(item.Total)}`);
+            // Misma línea de redondeo que en pantalla
+            if (dataContext.Redondeo != null)
+              lineas.push(`Redondeo = ${formatTotal(dataContext.Redondeo)}`);
+            return lineas.join('\n');
+          };
         }
 
         // Columna Diferencia: rojo si es negativa, verde si es positiva o cero
