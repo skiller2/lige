@@ -440,7 +440,6 @@ export class EstudioController extends BaseController {
           UPDATE Personal SET PersonalEstudioUltNro = @1 WHERE PersonalId = @0`, [PersonalId, PersonalEstudioId])
 
       }
-      throw new ClientException('DEBUG')
 
       if (req.body.files?.length > 0) {
         // hacer for para cada archivo

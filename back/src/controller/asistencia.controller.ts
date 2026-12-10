@@ -3381,7 +3381,6 @@ export class AsistenciaController extends BaseController {
         }
       }
       //            fs.writeFile('C:/temp/listadoProcessed.json', JSON.stringify(listadoProcessed, null, 2), (err) => { })
-      //          throw new ClientException('debug')
 
       await queryRunner.startTransaction()
 

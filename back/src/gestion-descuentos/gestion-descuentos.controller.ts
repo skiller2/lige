@@ -1367,7 +1367,6 @@ FROM cte
 
 
 
-      //      throw new ClientException(`DEBUG. PersonalDescuentoPorcentajeDescuento: ${countPersonalDescuentoPorcentajeDescuento}, FechaAnulacionCuota: ${countFechaAnulacionCuota}, PersonalFechaBaja: ${countPersonalFechaBaja}, CuotasGeneradas: ${countCuotasGeneradas}`)
       await queryRunner.commitTransaction()
 
       const resMsg = `Actualización Exitosa PersonalDescuentoPorcentajeDescuento: ${countPersonalDescuentoPorcentajeDescuento}, FechaAnulacionCuota: ${countFechaAnulacionCuota}, PersonalFechaBaja: ${countPersonalFechaBaja}, CuotasGeneradas: ${countCuotasGeneradas}, SinCuotasGeneradas: ${countSinCuotasGeneradas}, DiferenciaPagasGeneradas: ${countDiferenciaPagasGeneradas}, CuotasEliminadas: ${countCuotasEliminadas}`
@@ -1509,7 +1508,6 @@ FROM cte
       }
 
 
-      //      throw new ClientException(`DEBUG.`)
       await queryRunner.commitTransaction()
 
 
@@ -1700,7 +1698,6 @@ FROM cte
         throw new ClientException(`Todos los campos del formulario deben completarse.`)
       }
 
-      // throw new ClientException(`DEBUG.`)
       await queryRunner.commitTransaction()
       return this.jsonRes({}, res, 'Carga Exitosa');
     } catch (error) {
@@ -1986,7 +1983,6 @@ FROM cte
         throw new ClientException(`Error de busqueda.`)
       }
 
-      // throw new ClientException(`DEBUG.`)
       await queryRunner.commitTransaction()
       return this.jsonRes({}, res, 'Descuento anulado con exito.');
     } catch (error) {
@@ -2070,7 +2066,6 @@ FROM cte
         throw new ClientException(`Error de busqueda.`)
       }
 
-      // throw new ClientException(`DEBUG.`)
       await queryRunner.commitTransaction()
       return this.jsonRes({}, res, 'Descuento anulado con exito.');
     } catch (error) {
@@ -2153,7 +2148,6 @@ FROM cte
       LEFT JOIN EfectoIndividualDescripcion efeind ON efeind.EfectoId = pod.EfectoId AND efeind.EfectoEfectoIndividualId = pod.EfectoIndividualId
       WHERE pod.PersonalOtroDescuentoId IN (@0) AND pod.PersonalId IN (@1)
       `, [DescuentoId, PersonalId])
-      // throw new ClientException(`DEBUG.`)
       await queryRunner.commitTransaction()
       return this.jsonRes(descuento[0], res);
     } catch (error) {
