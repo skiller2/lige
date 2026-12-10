@@ -82,6 +82,8 @@ export class EstudiosDrawerComponent {
   readonly estudio = signal<Estudios>({...this.estudioDefault});
   readonly formEstudio = form(this.estudio, (p) => {
     disabled(p, () => this.disabled()),
+    // En edición no se permite cambiar la persona del estudio
+    disabled(p.PersonalId, () => this.PersonalIdForEdit() > 0),
     required(p.PersonalId, { message: 'Persona es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
     required(p.TipoEstudioId, { message: 'Nivel de Estudio es requerido', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
     required(p.PersonalEstudioOtorgado, { message: 'Fecha Otorgado es requerida', when: (ctx) => ctx.state.dirty() || ctx.state.touched(), })
@@ -165,13 +167,15 @@ export class EstudiosDrawerComponent {
 
   // Petición individual al hacer clic: el back valida el grupo gSistemas
   async loadAuditoria() {
-    // Se limpia para que no se vea la auditoría del descuento abierto antes
-    if (!this.PersonalId() || !this.PersonalEstudioId()){
+    // Se toman los ids del form: después de un alta los inputs del padre siguen en 0
+    const PersonalId = this.estudio().PersonalId
+    const PersonalEstudioId = this.estudio().PersonalEstudioId
+    if (!PersonalId || !PersonalEstudioId){
       this.auditoriaFilas.set([])
       return
-    } 
+    }
     try {
-      const res = await firstValueFrom(this.apiService.getEstudioAuditoria(this.PersonalId(), this.PersonalEstudioId()))
+      const res = await firstValueFrom(this.apiService.getEstudioAuditoria(PersonalId, PersonalEstudioId))
       
       if (!res || res.length == 0) {
         this.auditoriaFilas.set([])

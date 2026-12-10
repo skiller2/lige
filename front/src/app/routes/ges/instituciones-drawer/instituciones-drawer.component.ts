@@ -92,9 +92,10 @@ export class InstitucionesDrawerComponent {
             ...current,
             CentroCapacitacionId: newCentroCapacitacionId
           }))
-          setTimeout(() => { this.formInstitucion().reset() }, 400)
           this.tituloDrawer.set('Editar Institución')
         }
+        // Se limpia el form siempre para evitar un segundo guardado (alta duplicada)
+        setTimeout(() => { this.formInstitucion().reset() }, 400)
         this.onRefreshInstituciones.emit()
       } catch (e:any) {
         // El ApiService muestra el error recibido desde el backend.
