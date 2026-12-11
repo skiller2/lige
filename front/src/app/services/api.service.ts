@@ -2820,6 +2820,19 @@ export class ApiService {
     )
   }
 
+  getListEfectoByObjetivo(ObjetivoId: number|null) {
+    if (!ObjetivoId) {
+      this.notification.warning('Advertencia', `Por favor, ingrese un objetivo para visualizar los datos.`);
+      return of([]);
+    }
+    const parameter = { ObjetivoId };
+    return this.http.post<ResponseJSON<any>>('/api/efecto/list', parameter).pipe(
+      map((res: { data: any; }) => res.data),
+      catchError(() => of([]))
+    );
+
+  }
+
 }
 
 export function doOnSubscribe<T>(onSubscribe: () => void): (source: Observable<T>) => Observable<T> {

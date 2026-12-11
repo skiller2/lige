@@ -1,0 +1,14 @@
+<nz-card class="small-margin">
+
+  @if (columns().length) {
+    <div nz-tab>
+      <div class="gridCargaEfecto container-fluid">
+        <angular-slickgrid gridId="gridCargaEfecto" [columns]="columns()" [options]="gridOptions"
+          [dataset]="gridData.value()||[]" (onAngularGridCreated)="angularGridReady($event)"
+          (onSelectedRowsChanged)="handleSelectedRowsChanged($event)">
+        </angular-slickgrid>
+      </div>
+    </div>
+  }
+
+</nz-card>

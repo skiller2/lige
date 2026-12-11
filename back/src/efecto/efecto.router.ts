@@ -4,9 +4,14 @@ import { efectoController } from "../controller/controller.module.ts";
 
 export const efectoRouter = Router();
 
+efectoRouter.get("/cols", [authMiddleware.verifyToken,], (req, res, next) => {
+  efectoController.getGridCols(req, res);
+});
+
 efectoRouter.get("/personal/:id", [authMiddleware.verifyToken,], (req, res, next) => {
   efectoController.getEfectoByPersonalId(req, res, next);
 });
+
 efectoRouter.get("/objetivo/:id", [authMiddleware.verifyToken,], (req, res, next) => {
   efectoController.getEfectoByObjetivoId(req, res, next);
 });
@@ -14,6 +19,7 @@ efectoRouter.get("/objetivo/:id", [authMiddleware.verifyToken,], (req, res, next
 efectoRouter.get("/colsPersonal", [authMiddleware.verifyToken], (req, res) => {
   efectoController.getGridColsPersonal(req, res);
 });
+
 efectoRouter.post("/getEfectoPersonal", [authMiddleware.verifyToken], (req, res, next) => {
   efectoController.getEfectoPersonal(req, res, next);
 });
@@ -21,6 +27,7 @@ efectoRouter.post("/getEfectoPersonal", [authMiddleware.verifyToken], (req, res,
 efectoRouter.get("/colsObjetivos", [authMiddleware.verifyToken], (req, res) => {
   efectoController.getGridColsObjetivos(req, res);
 });
+
 efectoRouter.post("/getEfectoObjetivos", [authMiddleware.verifyToken], (req, res, next) => {
   efectoController.getEfectoObjetivos(req, res, next);
 });
@@ -28,6 +35,7 @@ efectoRouter.post("/getEfectoObjetivos", [authMiddleware.verifyToken], (req, res
 efectoRouter.get("/colsDeposito", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gLogistica', 'gLogisticaCon'])], (req, res) => {
   efectoController.getGridColsDeposito(req, res);
 });
+
 efectoRouter.post("/getEfectoDeposito", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gLogistica', 'gLogisticaCon'])], (req, res, next) => {
   efectoController.getEfectoDeposito(req, res, next);
 });
@@ -35,6 +43,7 @@ efectoRouter.post("/getEfectoDeposito", [authMiddleware.verifyToken, authMiddlew
 efectoRouter.get("/colsProveedores", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gLogistica', 'gLogisticaCon'])], (req, res) => {
   efectoController.getGridColsProveedores(req, res);
 });
+
 efectoRouter.post("/getEfectoProveedores", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gLogistica', 'gLogisticaCon'])], (req, res, next) => {
   efectoController.getEfectoProveedores(req, res, next);
 });
@@ -42,6 +51,7 @@ efectoRouter.post("/getEfectoProveedores", [authMiddleware.verifyToken, authMidd
 efectoRouter.get("/colsEfectoGeneral", [authMiddleware.verifyToken], (req, res) => {
   efectoController.getGridColsEfectoGeneral(req, res);
 });
+
 efectoRouter.post("/getEfectoGeneral", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gLogistica', 'gLogisticaCon'])], (req, res, next) => {
   efectoController.getEfectoGeneral(req, res, next);
 });
@@ -96,4 +106,8 @@ efectoRouter.post("/formulario/altaefectoindividual", [authMiddleware.verifyToke
 
 efectoRouter.post("/formulario/eliminar", [authMiddleware.verifyToken, authMiddleware.hasGroup(['gLogistica'])], (req, res, next) => {
   efectoController.eliminarEfectoForm(req, res, next);
+});
+
+efectoRouter.post("/list", [authMiddleware.verifyToken,], (req, res, next) => {
+  efectoController.getListEfectoByObjetivo(req, res, next);
 });

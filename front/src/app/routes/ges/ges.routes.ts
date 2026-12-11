@@ -241,5 +241,10 @@ export const GesRoutes: Routes = [
     path: 'depositos/:tab',
     loadComponent: () => import('./depositos/depositos').then(c => c.DepositosComponent),
   },
+  { path: 'carga-efecto', redirectTo: 'carga-efecto/listado' },
+  {
+    path: 'carga-efecto/:tab',
+    loadComponent: () => import('./carga-efecto/carga-efecto').then(c => c.CargaEfectoComponent),
+  },
   
 ];
