@@ -1286,7 +1286,6 @@ SELECT doc.DocumentoId id,
                 }
             }
 
-            // throw new ClientException(`DEBUG`)
 
             await queryRunner.commitTransaction()
             this.jsonRes({ GestionHabilitacionCodigo: newCodigoUlt, AudFechaIng: fechaActual }, res, 'Carga exitosa');
@@ -1589,7 +1588,6 @@ SELECT doc.DocumentoId id,
                 }
             }
 
-            // throw new ClientException(`DEBUG`)
 
             await queryRunner.commitTransaction()
             this.jsonRes({ PersonalHabilitacionId: newPersonalHabilitacionId, GestionHabilitacionCodigo: newCodigoUlt, AudFechaIng: fechaActual }, res, 'Carga exitosa');
@@ -1974,7 +1972,6 @@ SELECT doc.DocumentoId id,
                 WHERE PersonalHabilitacionId = @0 AND PersonalId = @1 AND PersonalHabilitacionLugarHabilitacionId = @2 AND GestionHabilitacionCodigo = @3
             `, [PersonalHabilitacionId, PersonalId, LugarHabilitacionId, Codigo])
 
-            // throw new ClientException(`DEBUG`)
 
             await queryRunner.commitTransaction()
             this.jsonRes({}, res, 'Borrado Exitoso');

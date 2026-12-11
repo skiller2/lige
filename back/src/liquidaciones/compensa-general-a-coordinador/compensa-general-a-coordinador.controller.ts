@@ -139,7 +139,6 @@ export class CompensaGeneralACordinadorController extends BaseController {
         ip
       );
 
-     // throw new ClientException("DEBUG")
 
       this.jsonRes({ list: movimientos }, res, ((cantRegistros>0)? `Se procesaron ${cantRegistros} registros <BR>`+movimientos.join('<BR>'):'No hay saldos para compensar'));
     } catch (error) {

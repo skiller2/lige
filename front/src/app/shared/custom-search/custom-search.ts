@@ -1,50 +1,58 @@
 import { AngularGridInstance, Column, Formatter } from 'angular-slickgrid';
 import { createDomElement } from '@slickgrid-universal/utils';
 
+// Totales ya anotados para recalcularse al rearmar el pie, por grilla (se libera solo al destruir la grilla)
+const footerRecalcKeys = new WeakMap<object, Set<string>>()
+
+// Repite el cálculo del pie una sola vez cada vez que SlickGrid lo rearma al mostrar/ocultar columnas
+function recalcOnColumnsUpdate(angularGrid: AngularGridInstance, key: string, recalc: () => void) {
+    const slickGrid = angularGrid.slickGrid
+    let registeredKeys = footerRecalcKeys.get(slickGrid)
+    if (!registeredKeys) {
+        registeredKeys = new Set<string>()
+        footerRecalcKeys.set(slickGrid, registeredKeys)
+    }
+    if (registeredKeys.has(key)) return
+    registeredKeys.add(key)
+    slickGrid.onAfterUpdateColumns.subscribe(() => recalc())
+}
+
 export function columnTotal(column: string, angularGrid: AngularGridInstance) {
+    recalcOnColumnsUpdate(angularGrid, 'total:' + column, () => columnTotal(column, angularGrid))
 
     const idx=angularGrid.slickGrid.getVisibleColumnIndex(column)
-    let columnFooter = angularGrid.slickGrid.getFooterRowColumn(idx)
-    let list = angularGrid.dataView.getItems()
-    if (list.length && columnFooter) {
+    const columnFooter = angularGrid.slickGrid.getFooterRowColumn(idx)
+    const list = angularGrid.dataView.getItems()
+    if (!columnFooter) return
 
-        let columnId = angularGrid.slickGrid.getColumnIndex(column)
-        let columnDetail: Column = angularGrid.slickGrid.getColumns()[columnId]
-        let gridDataTotal = 0
-        let totalDisplay: string
-
-        if ((columnDetail.type == 'float' || columnDetail.type == 'number') || typeof list[0][column] === 'number') {
-            for (let index = 0; index < list.length; index++) {
-                gridDataTotal += list[index][column] || 0
-            }
-
-            totalDisplay = String((columnDetail.formatter) ? columnDetail.formatter(0, 0, gridDataTotal, columnDetail, null, angularGrid.slickGrid) : gridDataTotal)
-
-            columnFooter.classList.add(String(columnDetail?.cssClass));
-        } else {
-            totalDisplay = list.length.toString()
-        }
-        columnFooter.innerHTML = totalDisplay
+    // Sin filas no hay total
+    if (!list.length) {
+        columnFooter.innerHTML = ''
+        return
     }
 
+    const columnId = angularGrid.slickGrid.getColumnIndex(column)
+    const columnDetail: Column = angularGrid.slickGrid.getColumns()[columnId]
+    let gridDataTotal = 0
+    let totalDisplay: string
 
+    if ((columnDetail.type == 'float' || columnDetail.type == 'number') || typeof list[0][column] === 'number') {
+        for (let index = 0; index < list.length; index++) {
+            gridDataTotal += list[index][column] || 0
+        }
 
+        totalDisplay = String((columnDetail.formatter) ? columnDetail.formatter(0, 0, gridDataTotal, columnDetail, null, angularGrid.slickGrid) : gridDataTotal)
+
+        if (columnDetail.cssClass) columnFooter.classList.add(columnDetail.cssClass)
+    } else {
+        totalDisplay = list.length.toString()
+    }
+    columnFooter.innerHTML = totalDisplay
 }
 
 
 export function totalRecords(angularGrid: AngularGridInstance, colid:string='') {
-    /*
-    const visibleColumns = angularGrid.slickGrid.getVisibleColumns()
-    if (visibleColumns.length == 0) return
-    let colId = visibleColumns[0].id
-    for (const col of visibleColumns) {
-        if (!col.excludeFromColumnPicker && col.width!>50) {
-            colId=col.id
-            break
-        }
-    }
-    const idx=angularGrid.slickGrid.getVisibleColumnIndex(colId)
-*/
+    recalcOnColumnsUpdate(angularGrid, 'registros:' + colid, () => totalRecords(angularGrid, colid))
 
     const columnFooter = angularGrid.slickGrid.getFooterRowColumn(0)
 

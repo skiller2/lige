@@ -333,31 +333,24 @@ export class EstudioController extends BaseController {
     const ip = this.getRemoteAddress(req)
 
     const queryRunner = await getConnection(res.locals.userName)
-    
-    await queryRunner.startTransaction();
-    
 
     try {
+      await queryRunner.startTransaction();
 
       await this.validateFormEstudio(req.body)
 
-      if (!PersonalEstudioTitulo && CursoHabilitacionId) {
-        const CursoHabilitacionQuery = await queryRunner.query(` SELECT CursoHabilitacionDescripcion FROM CursoHabilitacion WHERE CursoHabilitacionId = @0`,[CursoHabilitacionId])
-        PersonalEstudioTitulo = CursoHabilitacionQuery[0].CursoHabilitacionDescripcion
-      }
-      
-      
       const EstadoEstudioId = 2
       let PersonalEstudioHasta = null
       PersonalEstudioOtorgado = new Date(new Date(PersonalEstudioOtorgado).setHours(0, 0, 0, 0))
 
-      // Calculo de fecha hasta para curso de habilitacion
+      // Curso de habilitacion: el titulo sale del curso y se calcula la fecha hasta
       if (TipoEstudioId == 8) {
 
         const CursoHabilitacionQuery = await queryRunner.query(`
-          SELECT CursoHabilitacionVigencia FROM CursoHabilitacion
-          WHERE CursoHabilitacionId = ${CursoHabilitacionId}
-        `)
+          SELECT CursoHabilitacionDescripcion, CursoHabilitacionVigencia FROM CursoHabilitacion
+          WHERE CursoHabilitacionId = @0
+        `, [CursoHabilitacionId])
+        PersonalEstudioTitulo = CursoHabilitacionQuery[0].CursoHabilitacionDescripcion
         const CursoHabilitacionVigencia = CursoHabilitacionQuery[0].CursoHabilitacionVigencia
 
         if (CursoHabilitacionVigencia) {
@@ -440,7 +433,6 @@ export class EstudioController extends BaseController {
           UPDATE Personal SET PersonalEstudioUltNro = @1 WHERE PersonalId = @0`, [PersonalId, PersonalEstudioId])
 
       }
-      throw new ClientException('DEBUG')
 
       if (req.body.files?.length > 0) {
         // hacer for para cada archivo
@@ -496,6 +488,10 @@ export class EstudioController extends BaseController {
     if (!params.PersonalId) {
       fieldErrors.push({ fieldTree: `PersonalId`, kind: 'server', message: 'Persona es obligatorio.' })
     }
+    // En edición no se permite cambiar la persona del estudio
+    if (params.PersonalIdForEdit > 0 && params.PersonalIdForEdit != params.PersonalId) {
+      fieldErrors.push({ fieldTree: `PersonalId`, kind: 'server', message: 'No se puede cambiar la persona de un estudio existente.' })
+    }
     if (!params.TipoEstudioId) {
       fieldErrors.push({ fieldTree: `TipoEstudioId`, kind: 'server', message: 'Nivel de Estudio es obligatorio.' })
     }
@@ -540,7 +536,7 @@ export class EstudioController extends BaseController {
           PersonalEstudioId,
           TipoEstudioId,
           TRIM(PersonalEstudioTitulo) AS PersonalEstudioTitulo,
-          PersonalEstudioCursoId,
+          PersonalEstudioCursoId AS CursoHabilitacionId,
           PersonalEstudioOtorgado,
           PersonalEstudioPagina1Id
         FROM PersonalEstudio

@@ -857,7 +857,6 @@ LEFT JOIN (
 
       if (dataset.length > 0)
         throw new ClientException(`Hubo ${dataset.length} errores que no permiten importar el archivo`, { list: dataset })
-      //throw new ClientException(`Debug`, { list: dataset })
 
       await FileUploadController.handleDOCUpload(
         null,

@@ -489,7 +489,6 @@ LEFT JOIN ClienteFacturacion fac
                 const ProductoPrecioId  = producto.ProductoPrecioId 
                 await this.deleteProductoPrecioQuery(queryRunner, ProductoPrecioId )
             }
-            // throw new ClientException(`DEBUG`)
             await queryRunner.commitTransaction()
             return this.jsonRes("", res, "Borrado Exitoso")
         } catch (error) {
