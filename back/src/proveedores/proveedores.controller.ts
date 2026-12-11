@@ -235,7 +235,7 @@ export class ProveedoresController extends BaseController {
       const ProveedorId = await this.insertProveedor(queryRunner, body, usuario, ip)
 
       body.domicilio = await domicilioController.normalizeAddress(queryRunner, body.domicilio)
-      const DomicilioId = await domicilioController.addDomicilio(queryRunner, body.domicilio, null, null, null)
+      const DomicilioId = await domicilioController.addDomicilio(queryRunner, body.domicilio, body.DomicilioDomLugar, null, null)
       // Agregar NexoDomicilio
       await queryRunner.query(
         `INSERT INTO NexoDomicilio (

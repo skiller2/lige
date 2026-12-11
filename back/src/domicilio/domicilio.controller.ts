@@ -759,7 +759,7 @@ export class DomicilioController extends BaseController {
       VALUES (@0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13)`,
       [DomicilioDomLugar, DomicilioDomPiso, DomicilioDomDpto, Calle, Nro,
         CodigoPostal, PaisId, ProvinciaId, LocalidadId, BarrioId, 
-        domicilio.lat, domicilio.lon, domicilio.display_name, JSON.stringify(domicilio)]
+        domicilio.lat, domicilio.lon, domicilio.display_name, JSON.stringify({ ...domicilio, complemento: DomicilioDomLugar ?? '' })]
     )
     const resDomicilio = await queryRunner.query(`SELECT IDENT_CURRENT('Domicilio')`)
 

@@ -542,11 +542,11 @@ export class CustodiaController extends BaseController {
         const FechaInicio = new Date(objetivoCustodia.FechaInicio)
         // const Origen = objetivoCustodia.Origen
         const Origen = objetivoCustodia.direccionOrigen.display_name
-        const OrigenJson = JSON.stringify(objetivoCustodia.direccionOrigen)
+        const OrigenJson = JSON.stringify({ ...objetivoCustodia.direccionOrigen, complemento: objetivoCustodia.complementoOrigen ?? '' })
         const FechaFin = objetivoCustodia.FechaFin ? new Date(objetivoCustodia.FechaFin) : null
         // const Destino = objetivoCustodia.Destino ? objetivoCustodia.Destino : null
         const Destino = objetivoCustodia.direccionDestino ? objetivoCustodia.direccionDestino.display_name : null
-        const DestinoJson = objetivoCustodia.direccionDestino ? JSON.stringify(objetivoCustodia.direccionDestino) : null
+        const DestinoJson = objetivoCustodia.direccionDestino ? JSON.stringify({ ...objetivoCustodia.direccionDestino, complemento: objetivoCustodia.complementoDestino ?? '' }) : null
         const CantidadModulos = objetivoCustodia.CantidadModulos ? objetivoCustodia.CantidadModulos : null
         const ImporteModulo = objetivoCustodia.ImporteModulo ? objetivoCustodia.ImporteModulo : null
         const CantidadHorasExcedente = objetivoCustodia.CantidadHorasExcedente ? objetivoCustodia.CantidadHorasExcedente : null
@@ -723,11 +723,11 @@ export class CustodiaController extends BaseController {
         const FechaInicio = new Date(objetivoCustodia.FechaInicio)
         // const Origen = objetivoCustodia.Origen
         const Origen = objetivoCustodia.direccionOrigen.display_name
-        const OrigenJson = JSON.stringify(objetivoCustodia.direccionOrigen)
+        const OrigenJson = JSON.stringify({ ...objetivoCustodia.direccionOrigen, complemento: objetivoCustodia.complementoOrigen ?? '' })
         const FechaFin = objetivoCustodia.FechaFin ? new Date(objetivoCustodia.FechaFin) : null
         // const Destino = objetivoCustodia.Destino
         const Destino = objetivoCustodia.direccionDestino? objetivoCustodia.direccionDestino.display_name : null
-        const DestinoJson = objetivoCustodia.direccionDestino? JSON.stringify(objetivoCustodia.direccionDestino) : null
+        const DestinoJson = objetivoCustodia.direccionDestino? JSON.stringify({ ...objetivoCustodia.direccionDestino, complemento: objetivoCustodia.complementoDestino ?? '' }) : null
         const CantidadModulos = Number(objetivoCustodia.CantidadModulos) ? Number(objetivoCustodia.CantidadModulos) : null
         const ImporteModulo = Number(objetivoCustodia.ImporteModulo) ? Number(objetivoCustodia.ImporteModulo) : null
         const CantidadHorasExcedente = Number(objetivoCustodia.CantidadHorasExcedente) ? Number(objetivoCustodia.CantidadHorasExcedente) : null
@@ -885,6 +885,7 @@ export class CustodiaController extends BaseController {
                 const parse = JSON.parse(result[0].OrigenJson);
                 if (parse !== null && typeof parse === 'object' && !Array.isArray(parse)) {
                     result[0].direccionOrigen = parse;
+                    result[0].complementoOrigen = parse?.complemento ?? '';
                 }
             } catch (error) {}
         } else {
@@ -912,6 +913,7 @@ export class CustodiaController extends BaseController {
                 const parse = JSON.parse(result[0].DestinoJson);
                 if (parse !== null && typeof parse === 'object' && !Array.isArray(parse)) {
                     result[0].direccionDestino = parse;
+                    result[0].complementoDestino = parse?.complemento ?? '';
                 }
             } catch (error) {}
         } else if (result[0].Destino) {

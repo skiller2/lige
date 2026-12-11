@@ -37,8 +37,10 @@ export interface CustodiaForm {
     Descripcion: string
     FechaInicio: Date | null
     direccionOrigen: any
+    complementoOrigen: string
     FechaFin: Date | null
     direccionDestino: any
+    complementoDestino: string
     personal: PersonalCustodia[]
     vehiculos: VehiculoCustodia[]
     CantidadModulos: number | null
@@ -87,7 +89,7 @@ export class CustodiaFormComponent {
 
     private readonly defaultCustodia: CustodiaForm = {
         CustodiaCodigo: 0, Responsable: '', ClienteId: null, DescripcionRequirente: '',
-        Descripcion: '', FechaInicio: null, direccionOrigen: null, FechaFin: null, direccionDestino: null,
+        Descripcion: '', FechaInicio: null, direccionOrigen: null, complementoOrigen: '', FechaFin: null, direccionDestino: null, complementoDestino: '',
         personal: [structuredClone(this.defaultPersonal)],
         vehiculos: [structuredClone(this.defaultVehiculo)],
         CantidadModulos: null, ImporteModulo: '', CantidadHorasExcedente: null, ImporteHorasExcedente: '',
@@ -115,8 +117,10 @@ export class CustodiaFormComponent {
         disabled(p.Descripcion, soloEstado)
         disabled(p.FechaInicio, soloEstado)
         disabled(p.direccionOrigen, soloEstado)
+        disabled(p.complementoOrigen, soloEstado)
         disabled(p.FechaFin, soloEstado)
         disabled(p.direccionDestino, soloEstado)
+        disabled(p.complementoDestino, soloEstado)
         disabled(p.personal, soloEstado)
         disabled(p.vehiculos, soloEstado)
         disabled(p.CantidadModulos, soloEstado)
@@ -240,7 +244,9 @@ export class CustodiaFormComponent {
             DescripcionRequirente: info.DescripcionRequirente ?? '',
             Descripcion: info.Descripcion ?? '',
             direccionOrigen: info.direccionOrigen ?? null,
+            complementoOrigen: info.complementoOrigen ?? '',
             direccionDestino: info.direccionDestino ?? null,
+            complementoDestino: info.complementoDestino ?? '',
             DescripcionFacturacion: info.DescripcionFacturacion ?? '',
             FechaInicio: info.FechaInicio ? new Date(info.FechaInicio) : null,
             FechaFin: info.FechaFin ? new Date(info.FechaFin) : null,
