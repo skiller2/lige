@@ -50,8 +50,8 @@
       </nz-form-control>
     </nz-form-item>
     <div nz-row class="contentStyle">
-      <div nz-col nzSpan="10" class="listStyle">
-        <ul nz-menu nzMode="horizontal" style="display: flex;">
+      <div nz-col nzSpan="24" class="listStyle">
+        <ul nz-menu nzMode="horizontal" style="display: flex;align-items: center; justify-content: center;">
           <li nz-menu-item nzMatchRouter>
             <span nz-icon nzType=""></span>
             <a [routerLink]="['/', 'ges', 'carga-efecto','listado']" >Listado</a>
@@ -75,7 +75,7 @@
     <nz-tab>
       <a nz-tab-link routerLink="/ges/carga-efecto/alta">Alta</a>
       <ng-template nz-tab>
-
+        <app-carga-efecto-form (onAddorUpdate)="childEfectoTable().gridData.reload()" ></app-carga-efecto-form>
       </ng-template>
     </nz-tab>
   </nz-tabs>

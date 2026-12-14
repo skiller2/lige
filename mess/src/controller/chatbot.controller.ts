@@ -452,6 +452,8 @@ export class ChatBotController extends BaseController {
       //        botServer.iaHistorial[chatId].ubicacion = { latitud, longitud, fecha: new Date() }
 
       const now = new Date()
+      // Documentos que se mandan junto con la respuesta final de la IA
+      const documents = []
 
       do {
         recall = false
@@ -550,6 +552,11 @@ export class ChatBotController extends BaseController {
                 try {
                   output = await this.getURLDocumentoNew(docs[0].DocumentoId, queryRunner)
                   await this.addToDocLog(docs[0].DocumentoId, chatId, personalId)
+                  // Por WhatsApp se manda el archivo
+                  if (botServer.iaHistorial[chatId].origen == ChatOrigin.MENSAJERIA) {
+                    documents.push((output as any).url)
+                    output = { documentoEnviado: true }
+                  }
                 } catch (e) {
                   console.error(`[IA][${chatId}] getDocumentoPorPeriodo falló DocumentoId=${docs[0].DocumentoId}: ${e?.message}`)
                   output = { Error: 'ARCHIVO_NO_DISPONIBLE', mensaje: 'El archivo no se encuentra disponible.' }
@@ -605,6 +612,11 @@ export class ChatBotController extends BaseController {
                   output = await this.getURLDocumentoNew(args.DocumentoId, queryRunner)
                   // Registra la entrega igual que flowDescargaDocs
                   await this.addToDocLog(args.DocumentoId, chatId, personalId)
+                  // Por WhatsApp se manda el archivo
+                  if (botServer.iaHistorial[chatId].origen == ChatOrigin.MENSAJERIA) {
+                    documents.push((output as any).url)
+                    output = { documentoEnviado: true }
+                  }
                 } catch (e) {
                   console.error(`[IA][${chatId}] getURLDocumentoNew falló DocumentoId=${args.DocumentoId}: ${e?.message}`, e?.extended ?? '')
                   output = { Error: 'ARCHIVO_NO_DISPONIBLE', mensaje: 'El archivo no se encuentra disponible.' }
@@ -752,6 +764,9 @@ export class ChatBotController extends BaseController {
           recall = true
         }
       } while (recall);
+      // Los documentos de las tools viajan con la respuesta final de la IA
+      if (documents.length)
+        botServer.iaHistorial[chatId].msgs.at(-1).documents = documents
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
       return { nuevos }
     } catch (err) {

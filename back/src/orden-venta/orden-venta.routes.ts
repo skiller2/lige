@@ -28,7 +28,7 @@ ordenVentaRouter.get("/plantilla/:ClienteId/:ClienteElementoDependienteId/:anio/
   ordenVentaController.getPlantillaOrdenVenta(req, res, next);
 });
 
-ordenVentaRouter.post("/save", [authMiddleware.verifyToken,  authMiddleware.verifyGrupoActividad, authMiddleware.hasGroup(['Liquidaciones','mOrdenVenta'])], (req, res, next) => {
+ordenVentaRouter.post("/save", [authMiddleware.verifyToken, authMiddleware.hasAuthObjetivo, authMiddleware.hasGroup(['Liquidaciones','mOrdenVenta'])], (req, res, next) => {
   ordenVentaController.setOrdenVenta(req, res, next);
 });
 
@@ -40,7 +40,7 @@ ordenVentaRouter.post("/masiva", [authMiddleware.verifyToken, authMiddleware.has
   ordenVentaController.setOrdenVentaMasiva(req, res, next);
 });
 
-ordenVentaRouter.post("/estado", [authMiddleware.verifyToken, authMiddleware.hasGroup(['Liquidaciones', 'mOrdenVenta'])], (req, res, next) => {
+ordenVentaRouter.post("/estado", [authMiddleware.verifyToken, authMiddleware.hasAuthObjetivo, authMiddleware.hasGroup(['Liquidaciones', 'mOrdenVenta'])], (req, res, next) => {
   ordenVentaController.setOrdenVentaEstado(req, res, next);
 });
 
