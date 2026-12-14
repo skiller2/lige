@@ -1,0 +1,65 @@
+<header class="cabecera">
+  <img class="logo" src="assets/logo-lince-simple.svg" alt="Lince" />
+  <div class="titulo">
+    <span class="nombre">Lince Seguridad</span>
+    <span class="subtitulo">{{ chat.escribiendo() ? 'escribiendo…' : 'Asistente' }}</span>
+  </div>
+</header>
+
+<main class="lista" #lista>
+  @for (m of chat.mensajes(); track m.id) {
+    <div class="burbuja" [class.enviada]="m.role === 'user'" [class.recibida]="m.role !== 'user'">
+      <div class="contenido">{{ m.content }}</div>
+      <div class="hora">{{ m.fecha | date: 'HH:mm' }}</div>
+      @if (m.opciones?.length) {
+        <div class="opciones">
+          @for (op of m.opciones; track op.id) {
+            <button type="button" class="opcion" (click)="chat.elegirOpcion(op)">{{ op.texto }}</button>
+          }
+        </div>
+      }
+    </div>
+  }
+  @if (chat.escribiendo()) {
+    <div class="burbuja recibida escribiendo" role="status" aria-label="El asistente está escribiendo">
+      <span></span><span></span><span></span>
+    </div>
+  }
+</main>
+
+<nav class="operaciones">
+  <div class="operaciones-titulo">
+    @if (submenu(); as sub) {
+      <button type="button" class="volver" (click)="submenu.set(null)" aria-label="Volver a operaciones frecuentes">
+        <span nz-icon nzType="arrow-left" nzTheme="outline"></span>
+      </button>
+      {{ sub.etiqueta }}
+    } @else {
+      Operaciones frecuentes
+    }
+  </div>
+  <div class="acciones">
+    @for (a of accionesVisibles(); track a.id) {
+      <button type="button" class="accion" [style.--color]="a.color ?? '#124734'" (click)="elegirAccion(a)">
+        <span class="accion-icono"><span nz-icon [nzType]="a.icono" nzTheme="outline"></span></span>
+        <span>{{ a.etiqueta }}</span>
+      </button>
+    }
+  </div>
+</nav>
+
+<footer class="pie">
+  <form class="formulario" (submit)="alEnviar($event)">
+    <input
+      class="entrada"
+      type="text"
+      placeholder="Escribí un mensaje"
+      autocomplete="off"
+      [value]="texto()"
+      (input)="alEscribir($event)"
+    />
+    <button type="submit" class="enviar" [disabled]="!puedeEnviar()" aria-label="Enviar">
+      <span nz-icon nzType="send" nzTheme="outline"></span>
+    </button>
+  </form>
+</footer>
