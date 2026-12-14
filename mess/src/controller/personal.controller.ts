@@ -307,7 +307,7 @@ export class PersonalController extends BaseController {
         iv: _iv,
         mode: CryptoJS.default.mode.ECB,
         padding: CryptoJS.default.pad.Pkcs7,
-        format: CryptoJS.format.Hex
+        format: CryptoJS.default.format.Hex
       });
 
       const dataObj = JSON.parse(decrypted.toString(CryptoJS.default.enc.Utf8))
@@ -389,7 +389,7 @@ export class PersonalController extends BaseController {
         iv: _iv,
         mode: CryptoJS.default.mode.ECB,
         padding: CryptoJS.default.pad.Pkcs7,
-        format: CryptoJS.format.Hex
+        format: CryptoJS.default.format.Hex
       });
 
       const clearTextStr = decrypted.toString(CryptoJS.default.enc.Utf8)
