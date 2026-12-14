@@ -1,0 +1,82 @@
+<nz-card class="small-margin">
+    <nz-form-item>
+      <nz-form-label nzSpan="3">Objetivo</nz-form-label>
+      <nz-form-control nzSpan="8">
+        <app-objetivo-search [(ngModel)]="ObjetivoId" />
+      </nz-form-control>
+      <nz-form-label nzSpan="2">Contrato</nz-form-label>
+      <nz-form-control nzSpan="8">
+        @if (contrato().length == 0 && ObjetivoId()) {
+          <nz-alert
+            nzShowIcon
+            nzType="error"
+            nzMessage="Sin contrato"
+            class="app-small"
+          ></nz-alert>
+        }
+        @for (contrato of contrato(); track contrato.ContratoFechaHasta) {
+          <li>
+            @if (!contrato.ContratoFechaHasta) {
+              <span>Desde</span>
+            }
+            {{ contrato.ContratoFechaDesde | date }}
+            @if (contrato.ContratoFechaHasta) {
+              <span>-</span>
+            }
+            {{ contrato.ContratoFechaHasta | date }}
+          </li>
+        }
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <!-- En horizontal: label 8 / control 16; en vertical: ambos 24 -->
+      <nz-form-label nzSpan="3" nzLabelWrap>Responsable</nz-form-label>
+
+      <nz-form-control nzSpan="9" nzHasFeedback>
+        @if (reponsable() && reponsable().length != 0 && ObjetivoId()) {
+          <app-view-responsable [list]="reponsable()" ></app-view-responsable>
+        }
+      </nz-form-control>
+      <nz-form-control nzSpan="11">
+      </nz-form-control>
+      <nz-form-control nzSpan="1">
+        <group-button nz-button nz-buttonGroup>
+          <button nz-button nzType="default" >
+            <span nz-icon nzType="reload" nzTheme="outline" nz-tooltip
+              nzTooltipTitle="{{ 'app.icon.reload' | i18n }}"
+              (click)="childEfectoTable().gridData.reload()"></span>
+          </button>
+        </group-button>
+      </nz-form-control>
+    </nz-form-item>
+    <div nz-row class="contentStyle">
+      <div nz-col nzSpan="10" class="listStyle">
+        <ul nz-menu nzMode="horizontal" style="display: flex;">
+          <li nz-menu-item nzMatchRouter>
+            <span nz-icon nzType=""></span>
+            <a [routerLink]="['/', 'ges', 'carga-efecto','listado']" >Listado</a>
+          </li>
+          <li nz-menu-item nzMatchRouter>
+            <span nz-icon nzType=""></span>
+            <a [routerLink]="['/', 'ges', 'carga-efecto','alta']" >Alta</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+  <nz-tabs nzCentered nzLinkRouter class="hide-ant-tabs-nav">
+    <nz-tab></nz-tab>
+    <nz-tab>
+      <a nz-tab-link routerLink="/ges/carga-efecto/listado">Listado</a>
+      <ng-template nz-tab>
+        <app-table-carga-efecto #table [ObjetivoId]="ObjetivoId()" ></app-table-carga-efecto>
+      </ng-template>
+    </nz-tab>
+    <nz-tab>
+      <a nz-tab-link routerLink="/ges/carga-efecto/alta">Alta</a>
+      <ng-template nz-tab>
+
+      </ng-template>
+    </nz-tab>
+  </nz-tabs>
+</nz-card>

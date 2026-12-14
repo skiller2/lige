@@ -85,6 +85,9 @@ export class AddrSearchComponent
   
   readonly visibleDrawer = signal(false);
 
+  // Estado deshabilitado del form: se guarda en signal porque puede llegar antes de que exista el select
+  readonly controlDisabled = signal(false);
+
   readonly loading = signal(false);
 
   private readonly searchTerm = signal('');
@@ -205,7 +208,7 @@ export class AddrSearchComponent
   }
 
   setDisabledState(disabled: boolean): void {
-    this.dsc()?.setDisabledState(disabled);
+    this.controlDisabled.set(disabled);
   }
 
   // ======================

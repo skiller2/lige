@@ -33,7 +33,7 @@ const columnsObjCustodia: any[] = [
         minWidth: 100,
     },
     {
-        id: 'cliente', name: 'Cliente', field: 'Cliente.fullName',
+        id: 'ClienteId', name: 'Cliente', field: 'Cliente.fullName',
         fieldName: "obj.ClienteId",
         sortable: true,
         type: 'string',
@@ -45,17 +45,7 @@ const columnsObjCustodia: any[] = [
         searchType: "number",
         // maxWidth: 170,
         minWidth: 100,
-        searchHidden: true
-    },
-    {
-        name: "Cliente",
-        type: "string",
-        id: "ClienteId",
-        field: "ClienteId",
-        fieldName: "obj.ClienteId",
-        searchComponent: "inputForClientSearch",
-        sortable: true,
-        hidden: true,
+        hidden: false,
         searchHidden: false
     },
     {
@@ -65,7 +55,7 @@ const columnsObjCustodia: any[] = [
         field: "ClienteFacturacionCUIT",
         fieldName: "fac.ClienteFacturacionCUIT",
         sortable: true,
-        hidden: false,
+        hidden: true,
         searchHidden: false,
         minWidth: 100,
         maxWidth: 100
@@ -123,12 +113,30 @@ const columnsObjCustodia: any[] = [
         minWidth: 140,
     },
     {
+        // Sale del JSON de la dirección: no se filtra ni ordena
+        id: 'ComplementoOrigen', name: 'Complemento Origen', field: 'ComplementoOrigen',
+        sortable: false,
+        type: 'string',
+        searchHidden: true,
+        minWidth: 100,
+        hidden: true,
+    },
+    {
         id: 'Destino', name: 'Destino', field: 'Destino',
         fieldName: "obj.Destino",
         sortable: true,
         type: 'string',
         // maxWidth: 180,
         minWidth: 140,
+    },
+    {
+        // Sale del JSON de la dirección: no se filtra ni ordena
+        id: 'ComplementoDestino', name: 'Complemento Destino', field: 'ComplementoDestino',
+        sortable: false,
+        type: 'string',
+        searchHidden: true,
+        minWidth: 100,
+        hidden: true,
     },
     {
         id: 'FechaFin', name: 'Fecha Fin', field: 'FechaFin',
@@ -156,7 +164,8 @@ const columnsObjCustodia: any[] = [
         sortable: true,
         type: 'string',
         // maxWidth: 180,
-        minWidth: 50,
+        // minWidth: 50,
+        hidden: true,
     },
 
     {
@@ -290,7 +299,7 @@ const columnsObjCustodia: any[] = [
         fieldName: "obj.NumeroFactura",
         searchType: "number",
         sortable: true,
-        hidden: false,
+        hidden: true,
         searchHidden: false,
         minWidth: 100,
     },
@@ -652,6 +661,8 @@ export class CustodiaController extends BaseController {
                 obj.FechaFin,
                 FORMAT(obj.FechaFin, 'HH:mm') AS HoraFin,
                 obj.Destino,
+                obj.OrigenJson,
+                obj.DestinoJson,
                 obj.EstadoCodigo,
                 TRIM(cli.ClienteDenominacion) AS Cliente,
                 CONCAT(TRIM(per.PersonalApellido), ', ', TRIM(per.PersonalNombre)) AS Responsable,
@@ -1198,8 +1209,17 @@ export class CustodiaController extends BaseController {
             }
 
             let list = result.map((obj: any) => {
+                // Los JSON solo se usan para sacar el complemento: no se envían al front
+                const { OrigenJson, DestinoJson, ...custodia } = obj
+                let ComplementoOrigen = ''
+                let ComplementoDestino = ''
+                try { ComplementoOrigen = JSON.parse(OrigenJson)?.complemento ?? '' } catch (error) {}
+                try { ComplementoDestino = JSON.parse(DestinoJson)?.complemento ?? '' } catch (error) {}
+
                 return {
-                    ...obj,
+                    ...custodia,
+                    ComplementoOrigen,
+                    ComplementoDestino,
                     Responsable: { id: obj.ResponsableId, fullName: obj.Responsable },
                     Cliente: { id: obj.ClienteId, fullName: obj.Cliente },
                     FechaFin: obj.FechaFin ? obj.FechaFin : null,

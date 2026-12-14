@@ -242,12 +242,14 @@ export class ObjetivosFormComponent {
     // const dirtyDomicilioDomCalle = this.formObjetivo.DomicilioDomCalle().dirty()
     // const dirtyDomicilioDomNro = this.formObjetivo.DomicilioDomNro().dirty()
     const dirtyDomicilioDomLugar = this.formObjetivo.DomicilioDomLugar().dirty()
+    // Cambio de direccion desde el buscador (addr-search)
+    const dirtyDomicilio = this.formObjetivo.Domicilio().dirty()
     // const dirtyDomicilioCodigoPostal = this.formObjetivo.DomicilioCodigoPostal().dirty()
     // const dirtyDomicilioProvinciaId = this.formObjetivo.DomicilioProvinciaId().dirty()
     // const dirtyDomicilioLocalidadId = this.formObjetivo.DomicilioLocalidadId().dirty()
     // const dirtyDomicilioBarrioId = this.formObjetivo.DomicilioBarrioId().dirty()
 
-    if (dirtyDomicilioDomLugar) {
+    if (dirtyDomicilioDomLugar || dirtyDomicilio) {
       this.objetivo.update(m => ({
         ...m,
         DireccionModificada: true
