@@ -100,7 +100,7 @@ export class OrdenVentaDrawerComponent {
   async cambioEstado(EstadoOrdenVentaCodigo:string){
     const NroOrdenVenta = this.ordenVentaSeleccionada()
     await this.ordenVentaForm().save()
-    await firstValueFrom(this.apiService.setOrdenVentaEstado(NroOrdenVenta,EstadoOrdenVentaCodigo))
+    await firstValueFrom(this.apiService.setOrdenVentaEstado(NroOrdenVenta,EstadoOrdenVentaCodigo,this.ClienteId(),this.ClienteElementoDependienteId()))
 
     const anio = this.anio()
     const mes = this.mes()

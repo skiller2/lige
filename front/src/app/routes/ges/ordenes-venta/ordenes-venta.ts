@@ -43,7 +43,7 @@ export class OrdenesVentaComponent {
   ordenAbierta = signal(0)
 
   async bajaOrdenVenta() {
-    if (this.ordenesSeleccionadas() && this.ordenesSeleccionadas().length != 1) return
+    if (!this.ordenesSeleccionadas() || this.ordenesSeleccionadas().length == 0) return
 
     try {
       await firstValueFrom(this.apiService.anularOrdenesVenta(this.ordenesSeleccionadas()))

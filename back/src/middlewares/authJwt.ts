@@ -442,7 +442,7 @@ export class AuthMiddleware {
     const PersonalId = res.locals.PersonalId
     const GrupoActividad = res.locals.GrupoActividad
 
-    if ((!GrupoActividad || GrupoActividad.length > 0) && PersonalId > 0) {
+    if (Array.isArray(GrupoActividad) && GrupoActividad.length > 0 && PersonalId > 0) {
       // Tiene grupos de actividad, guardar en res.locals para uso posterior
       res.locals.verifyGrupoActividad = true
       return next();
@@ -452,8 +452,8 @@ export class AuthMiddleware {
     return next()
   }
 
-  // Busca un objetivo del filtro (ObjetivoId o ClienteId) dentro de los grupos de actividad indicados
-  private async tieneObjetivoEnGrupo(queryRunner: any, listGrupos: number[], anio: number, mes: number, filtro: { ObjetivoId?: number, ClienteId?: number }) {
+  // Busca un objetivo del filtro (ObjetivoId, ClienteId o ClienteId + ClienteElementoDependienteId) dentro de los grupos de actividad indicados
+  private async tieneObjetivoEnGrupo(queryRunner: any, listGrupos: number[], anio: number, mes: number, filtro: { ObjetivoId?: number, ClienteId?: number, ClienteElementoDependienteId?: number }) {
     if (listGrupos.length === 0) return false
 
     const params: any[] = [anio, mes, ...listGrupos]
@@ -463,13 +463,18 @@ export class AuthMiddleware {
 
     if (!filtro.ObjetivoId && !filtro.ClienteId) return false
 
+    // Las condiciones se suman: cada dato del filtro restringe la búsqueda
     if (filtro.ObjetivoId) {
-      condicion = `AND obj.ObjetivoId = @${params.length}`
+      condicion += ` AND obj.ObjetivoId = @${params.length}`
       params.push(filtro.ObjetivoId)
     }
     if (filtro.ClienteId) {
-      condicion = `AND obj.ClienteId = @${params.length}`
+      condicion += ` AND obj.ClienteId = @${params.length}`
       params.push(filtro.ClienteId)
+    }
+    if (filtro.ClienteElementoDependienteId) {
+      condicion += ` AND obj.ClienteElementoDependienteId = @${params.length}`
+      params.push(filtro.ClienteElementoDependienteId)
     }
 
 
@@ -531,17 +536,30 @@ export class AuthMiddleware {
     const PersonalId = res.locals?.PersonalId
     const GrupoActividad = res.locals?.GrupoActividad
     const ObjetivoId = req.params?.ObjetivoId || req.body?.ObjetivoId || req.query?.ObjetivoId
+    const ClienteId = req.params?.ClienteId || req.body?.ClienteId || req.query?.ClienteId
+    const ClienteElementoDependienteId = req.params?.ClienteElementoDependienteId || req.body?.ClienteElementoDependienteId || req.query?.ClienteElementoDependienteId
+
+    // El objetivo se identifica por ObjetivoId o por ClienteId + ClienteElementoDependienteId
+    const vieneObjetivoId = Boolean(ObjetivoId)
+    const vieneClienteElemento = Boolean(ClienteId && ClienteElementoDependienteId)
 
     if (PersonalId < 1) return next()
-    if (!ObjetivoId) return next()
+    if (!vieneObjetivoId && !vieneClienteElemento) return next()
 
     if (!GrupoActividad || GrupoActividad.length === 0) return next()
     const listGrupos = GrupoActividad.map((grupo: any) => grupo.GrupoActividadId)
 
+    // Si viene ObjetivoId tiene prioridad
+    let filtro = null
+    if (vieneObjetivoId)
+      filtro = { ObjetivoId: Number(ObjetivoId) }
+    else
+      filtro = { ClienteId: Number(ClienteId), ClienteElementoDependienteId: Number(ClienteElementoDependienteId) }
+
     const queryRunner = await getConnection(res.locals.userName)
 
     try {
-      const hasAuthObj = await this.tieneObjetivoEnGrupo(queryRunner, listGrupos, stmActual.getFullYear(), stmActual.getMonth() + 1, { ObjetivoId: Number(ObjetivoId) })
+      const hasAuthObj = await this.tieneObjetivoEnGrupo(queryRunner, listGrupos, stmActual.getFullYear(), stmActual.getMonth() + 1, filtro)
       if (!hasAuthObj) {
         res.locals.motivoSinPermiso = [`- No se encuentra como responsable/administrativo del grupo de Actividad del objetivo.`]
         return next()

@@ -2092,8 +2092,8 @@ export class ApiService {
     );
   }
 
-  setOrdenVentaEstado(NroOrdenVenta:number,EstadoOrdenVentaCodigo:string) {
-    return this.http.post<ResponseJSON<any>>('/api/orden-venta/estado', {NroOrdenVenta,EstadoOrdenVentaCodigo}).pipe(
+  setOrdenVentaEstado(NroOrdenVenta:number,EstadoOrdenVentaCodigo:string,ClienteId:number,ClienteElementoDependienteId:number) {
+    return this.http.post<ResponseJSON<any>>('/api/orden-venta/estado', {NroOrdenVenta,EstadoOrdenVentaCodigo,ClienteId,ClienteElementoDependienteId}).pipe(
       tap((res: ResponseJSON<any>) => this.response(res)),
     );
   }

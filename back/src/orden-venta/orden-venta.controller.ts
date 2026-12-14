@@ -1027,6 +1027,16 @@ export class OrdenVentaController extends BaseController {
       if (fieldErrors.length > 0)
         throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors })
 
+      // El permiso se validó con el objetivo del body: en una orden existente tiene que ser el de la orden guardada
+      if (NroOrdenVenta) {
+        const ordenGuardada = await queryRunner.query(
+          `SELECT ClienteId, ClienteElementoDependienteId FROM OrdenVenta WHERE NroOrdenVenta = @0`, [NroOrdenVenta])
+        if (!ordenGuardada[0])
+          throw new ClientException(`No se encontró la orden de venta ${NroOrdenVenta}`)
+        if (ordenGuardada[0].ClienteId != ClienteId || ordenGuardada[0].ClienteElementoDependienteId != ClienteElementoDependienteId)
+          throw new ClientException(`La orden de venta ${NroOrdenVenta} no corresponde al objetivo indicado`)
+      }
+
       // Sin Liquidaciones cada comprobante guardado tiene que volver igual: se pueden agregar, no modificar ni quitar
       if (NroOrdenVenta && !await this.hasGroup(req, 'Liquidaciones')) {
         const comprobantesGuardados = await queryRunner.query(
@@ -1178,7 +1188,7 @@ export class OrdenVentaController extends BaseController {
         if (!comprobantesEditados.includes(comprobante)) continue;
         const campo = `comprobantes[${indice}]`;
 
-        if (!this.hasGroup(req, 'Liquidaciones')) {
+        if (!await this.hasGroup(req, 'Liquidaciones')) {
           errorCampo(`${campo}.ComprobanteNro`, 'Los comprobantes cargados solo los puede modificar o quitar el grupo "Liquidaciones"');
           continue;
         }
@@ -1351,6 +1361,8 @@ export class OrdenVentaController extends BaseController {
   async setOrdenVentaEstado(req: Request, res: Response, next: NextFunction) {
     const EstadoOrdenVentaCodigo = req.body.EstadoOrdenVentaCodigo
     const NroOrdenVenta = req.body.NroOrdenVenta
+    const ClienteId = Number(req.body.ClienteId)
+    const ClienteElementoDependienteId = Number(req.body.ClienteElementoDependienteId)
     const queryRunner = await getConnection(res.locals.userName);
 
     try {
@@ -1363,11 +1375,15 @@ export class OrdenVentaController extends BaseController {
         throw new ClientException("Debe seleccionar una orden de venta")
 
       const cabecera = await queryRunner.query(`
-            SELECT ClienteId, TRIM(EstadoOrdenVentaCodigo) AS EstadoOrdenVentaCodigo FROM OrdenVenta WHERE NroOrdenVenta = @0
+            SELECT ClienteId, ClienteElementoDependienteId, TRIM(EstadoOrdenVentaCodigo) AS EstadoOrdenVentaCodigo FROM OrdenVenta WHERE NroOrdenVenta = @0
           `, [NroOrdenVenta]);
 
       if (!cabecera[0])
         throw new ClientException(`No se encontró la orden de venta ${NroOrdenVenta}`);
+
+      // El permiso se validó con el objetivo del body: tiene que ser el de la orden
+      if (cabecera[0].ClienteId != ClienteId || cabecera[0].ClienteElementoDependienteId != ClienteElementoDependienteId)
+        throw new ClientException(`La orden de venta ${NroOrdenVenta} no corresponde al objetivo indicado`);
 
       if (cabecera[0].EstadoOrdenVentaCodigo != 'PEN' && cabecera[0].EstadoOrdenVentaCodigo != 'FIN' && cabecera[0].EstadoOrdenVentaCodigo != 'AFA')
         throw new ClientException(`No se puede cambiar el estado de la orden de venta`);
@@ -1445,16 +1461,31 @@ export class OrdenVentaController extends BaseController {
       const ip = this.getRemoteAddress(req);
       const ahora = new Date();
 
+      // Sin Liquidaciones ni mOrdenVenta solo se anulan órdenes de objetivos del grupo de actividad del usuario
+      const hasAuthAll = await this.hasGroup(req, 'Liquidaciones') || await this.hasGroup(req, 'mOrdenVenta');
+      const anioActual = ahora.getFullYear();
+      const mesActual = ahora.getMonth() + 1;
+
       await queryRunner.startTransaction();
 
       let anuladas = 0;
 
       for (const NroOrdenVenta of NroOrdenVentas) {
-        const cabecera = await queryRunner.query(
-          `SELECT EstadoOrdenVentaCodigo FROM OrdenVenta WHERE NroOrdenVenta = @0`, [NroOrdenVenta]);
+        const cabecera = await queryRunner.query(`
+          SELECT ord.EstadoOrdenVentaCodigo, obj.ObjetivoId
+          FROM OrdenVenta ord
+          LEFT JOIN Objetivo obj ON obj.ClienteId = ord.ClienteId AND obj.ClienteElementoDependienteId = ord.ClienteElementoDependienteId
+          WHERE ord.NroOrdenVenta = @0
+        `, [NroOrdenVenta]);
 
         if (!cabecera[0])
           throw new ClientException(`No se encontró la orden de venta ${NroOrdenVenta}`);
+
+        if (!hasAuthAll) {
+          const esResponsable = await this.hasAuthObjetivo(anioActual, mesActual, res, cabecera[0].ObjetivoId, queryRunner);
+          if (!esResponsable)
+            throw new ClientException(`No se encuentra como responsable del grupo de actividad del objetivo de la orden ${NroOrdenVenta}`);
+        }
 
         // Una orden facturada no se anula
         if (cabecera[0].EstadoOrdenVentaCodigo === ESTADO_ORDEN_VENTA_FACTURADA)
