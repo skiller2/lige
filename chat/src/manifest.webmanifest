@@ -4,6 +4,7 @@
   "theme_color": "#124734",
   "background_color": "#124734",
   "display": "standalone",
+  "id": "/chat/",
   "scope": "./",
   "start_url": "./",
   "icons": [
