@@ -1,18 +1,21 @@
 import { CommonModule } from '@angular/common';
-import { viewChild, Component, effect, ViewEncapsulation, inject, signal } from '@angular/core';
+import { viewChild, Component, effect, ViewEncapsulation, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, Observable, debounceTime, firstValueFrom, forkJoin, map, pairwise, startWith, switchMap, tap, timer } from 'rxjs';
 import { SHARED_IMPORTS } from '@shared';
 import { SearchService } from '../../../services/search.service';
 import { ObjetivoSearchComponent } from '../../../shared/objetivo-search/objetivo-search.component';
 import { TableCargaEfectoComponent } from './table-carga-efecto/table-carga-efecto';
 import { ViewResponsableComponent } from "../../../shared/view-responsable/view-responsable.component";
+import { CargaEfectoFormComponent } from "./carga-efecto-form/carga-efecto-form";
 
 @Component({
   selector: 'app-carga-efecto',
   templateUrl: './carga-efecto.html',
   styleUrls: ['./carga-efecto.less'],
   encapsulation: ViewEncapsulation.None,
-  imports: [...SHARED_IMPORTS, CommonModule, ObjetivoSearchComponent, ViewResponsableComponent, TableCargaEfectoComponent]
+  imports: [ ...SHARED_IMPORTS, CommonModule, ObjetivoSearchComponent, 
+    ViewResponsableComponent, TableCargaEfectoComponent, CargaEfectoFormComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CargaEfectoComponent {
   private searchService = inject(SearchService)
@@ -31,6 +34,9 @@ export class CargaEfectoComponent {
       
       this.reponsable.set(res);
       this.contrato.set(contratoRes);
+    } else {
+      this.reponsable.set(null);
+      this.contrato.set([]);
     }
   })
 

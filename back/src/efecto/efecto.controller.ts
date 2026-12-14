@@ -2766,11 +2766,11 @@ export class EfectoController extends BaseController {
     const queryRunner = await getConnection(res.locals.userName);
     try {
       const list = await queryRunner.query(`
-        SELECT ROW_NUMBER() OVER (ORDER BY stk.EfectoId, stk.EfectoEfectoIndividualId, stk.StockId) as id,
+        SELECT ROW_NUMBER() OVER (ORDER BY stk.EfectoDescripcion) as id,
           stk.EfectoDescripcion
         FROM StockReal stk
-        WHERE ObjetivoId = @0
-        ORDER BY stk.EfectoId
+        WHERE ObjetivoId = @0 AND stk.StockStock > 0
+        GROUP BY stk.EfectoDescripcion
       `, [ObjetivoId]);
       this.jsonRes(list, res);
     } catch (error) {
