@@ -419,11 +419,7 @@ export class ChatBotController extends BaseController {
     return this.jsonRes({ 'response': nuevos }, res, 'ok');
   }
 
-  setChatOrigin(chatId: string, origen: ChatOrigin) {
-    botServer.iaHistorial[chatId].origen = origen
-  }
-
-  async chatAgentProcess(chatId: string, message: string, data: any, role: ChatRole) {
+  async chatAgentProcess(chatId: string, message: string, data: any, origen: ChatOrigin) {
     let recall = false
     let vuelta = 0
     const usuario = ""
@@ -441,7 +437,7 @@ export class ChatBotController extends BaseController {
       // Sesión nueva o vencida por inactividad: arranca de cero en AUTH
       if (!botServer.iaHistorial[chatId]?.msgs?.length || botServer.iaHistorial[chatId]?.finished) {
         const agent = await this.getChatBotAgent(queryRunner, 'AUTH')
-        botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', debug: true }
+        botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', origen, debug: true }
         botServer.iaHistorial[chatId].msgs.push({ id: 0, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
       }
       botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.USER, content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: false });
@@ -788,8 +784,7 @@ export class ChatBotController extends BaseController {
     const data = Object(req.body.data)
     let resultado = null
     try {
-      resultado = await this.chatAgentProcess(chatId, message, data, ChatRole.USER)
-      this.setChatOrigin(chatId, ChatOrigin.WEB)
+      resultado = await this.chatAgentProcess(chatId, message, data, ChatOrigin.WEB)
       resultado.nuevos.forEach(m => m.sendIt = true)
 
     } catch (e) {
