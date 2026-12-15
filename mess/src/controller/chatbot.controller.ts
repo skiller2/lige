@@ -614,7 +614,7 @@ export class ChatBotController extends BaseController {
                     output = { documentoEnviado: true }
                   }
                 } catch (e) {
-                  console.error(`[IA][${chatId}] getURLDocumentoNew falló DocumentoId=${args.DocumentoId}: ${e?.message}`, e?.extended ?? '')
+                  console.error(`[IA][${chatId}] getURLDocumentoNew falló DocumentoId=${args.DocumentoId}: ${e?.message}`, e?.extended ?? e?.cause ?? '')
                   output = { Error: 'ARCHIVO_NO_DISPONIBLE', mensaje: 'El archivo no se encuentra disponible.' }
                 }
                 break;
