@@ -4,6 +4,9 @@
     <span class="nombre">Lince Seguridad</span>
     <span class="subtitulo">{{ chat.escribiendo() ? 'escribiendo…' : 'Asistente' }}</span>
   </div>
+  <button type="button" class="salir" (click)="alSalir()" aria-label="Salir">
+    <span nz-icon nzType="logout" nzTheme="outline"></span>
+  </button>
 </header>
 
 <main class="lista" #lista>

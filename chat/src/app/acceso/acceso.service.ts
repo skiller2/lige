@@ -2,17 +2,22 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export type PasoAcceso = 'cuit' | 'codigo' | 'listo';
+export type PasoAcceso = 'inicio' | 'cuit' | 'codigo' | 'listo';
+
+// CUIT del último ingreso en este dispositivo: al abrir la app se vuelve a identificar sin pedirlo
+const CLAVE_CUIT = 'asistente-cuit';
 
 // Ingreso a la PWA: CUIT y, si hace falta, código enviado por WhatsApp (mess /api/asistente-auth)
 @Injectable({ providedIn: 'root' })
 export class AccesoService {
   private readonly http = inject(HttpClient);
 
-  private readonly _paso = signal<PasoAcceso>('cuit');
+  private readonly cuitGuardado = localStorage.getItem(CLAVE_CUIT) ?? '';
+
+  private readonly _paso = signal<PasoAcceso>(this.cuitGuardado ? 'inicio' : 'cuit');
   readonly paso = this._paso.asReadonly();
 
-  private readonly _cuit = signal('');
+  private readonly _cuit = signal(this.cuitGuardado);
   readonly cuit = this._cuit.asReadonly();
 
   private readonly _telefonoOculto = signal('');
@@ -30,6 +35,11 @@ export class AccesoService {
   private readonly _error = signal('');
   readonly error = this._error.asReadonly();
 
+  constructor() {
+    // mess decide con PWAWA si entra directo o si hay que pedir un código nuevo
+    if (this.cuitGuardado) this.identificar(this.cuitGuardado);
+  }
+
   async identificar(cuit: string): Promise<void> {
     this._cargando.set(true);
     this._error.set('');
@@ -41,8 +51,10 @@ export class AccesoService {
       this._nombre.set(data?.nombre ?? '');
       this._telefonoOculto.set(data?.telefonoOculto ?? '');
       this._codigoEnviado.set(!!data?.codigoEnviado);
-      this._paso.set(data?.requiereCodigo ? 'codigo' : 'listo');
+      if (data?.requiereCodigo) this._paso.set('codigo');
+      else this.ingresar();
     } catch (err) {
+      this._paso.set('cuit');
       this._error.set(this.mensajeError(err));
     } finally {
       this._cargando.set(false);
@@ -55,7 +67,7 @@ export class AccesoService {
     try {
       const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/validar', { cuit: this._cuit(), codigo }));
       this._nombre.set(res?.data?.nombre ?? this._nombre());
-      this._paso.set('listo');
+      this.ingresar();
     } catch (err) {
       this._error.set(this.mensajeError(err));
     } finally {
@@ -64,8 +76,20 @@ export class AccesoService {
   }
 
   volver(): void {
+    localStorage.removeItem(CLAVE_CUIT);
     this._error.set('');
     this._paso.set('cuit');
+  }
+
+  // Olvida a la persona en este dispositivo; al recargar se descarta también la conversación
+  salir(): void {
+    localStorage.removeItem(CLAVE_CUIT);
+    location.reload();
+  }
+
+  private ingresar(): void {
+    localStorage.setItem(CLAVE_CUIT, this._cuit());
+    this._paso.set('listo');
   }
 
   // mess devuelve el mensaje en msg, como texto o como lista de textos

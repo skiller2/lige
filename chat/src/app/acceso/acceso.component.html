@@ -1,32 +1,48 @@
-<header class="cabecera">
-  <img class="logo" src="assets/logo-lince-simple.svg" alt="Lince" />
-  <div class="titulo">
-    <span class="nombre">Lince Seguridad</span>
-    <span class="subtitulo">Asistente</span>
-  </div>
+<header class="marca">
+  <span class="logo">
+    <img src="assets/logo-lince-simple.svg" alt="" />
+  </span>
+  <span class="marca-nombre">Lince Seguridad</span>
+  <span class="marca-subtitulo">Asistente para asociados</span>
 </header>
 
-<main class="contenido">
-  @if (acceso.paso() === 'codigo') {
-    <form class="tarjeta" (submit)="alValidar($event)">
-      <h1 class="paso-titulo">Ingresá el código</h1>
-      <p class="ayuda">
-        {{ acceso.codigoEnviado() ? 'Te mandamos' : 'Ya te mandamos' }} un código al WhatsApp terminado en {{ acceso.telefonoOculto() }}
-      </p>
-      <input
-        class="entrada"
-        type="text"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        placeholder="Código"
-        [value]="codigo()"
-        (input)="alEscribirCodigo($event)"
-      />
+<main class="panel">
+  @if (acceso.paso() === 'inicio') {
+    <p class="ingresando" role="status">
+      <span class="girando" aria-hidden="true"></span>
+      Ingresando…
+    </p>
+  } @else if (acceso.paso() === 'codigo') {
+    <form class="formulario" (submit)="alValidar($event)">
+      <div>
+        <h1 class="paso-titulo">Revisá tu WhatsApp</h1>
+        <p class="ayuda" id="ayuda-codigo">
+          {{ acceso.codigoEnviado() ? 'Te mandamos' : 'Ya te mandamos' }} un código de 6 números al teléfono terminado en
+          <strong>{{ acceso.telefonoOculto() }}</strong>
+        </p>
+      </div>
+      <div class="campo">
+        <label for="codigo">Código</label>
+        <input
+          id="codigo"
+          class="entrada entrada-codigo"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          aria-describedby="ayuda-codigo"
+          [class.con-error]="acceso.error()"
+          [value]="codigo()"
+          (input)="alEscribirCodigo($event)"
+        />
+      </div>
       @if (acceso.error()) {
         <p class="error" role="alert">{{ acceso.error() }}</p>
       }
       <button type="submit" class="enviar" [disabled]="!puedeValidar()">
-        {{ acceso.cargando() ? 'Validando…' : 'Validar' }}
+        @if (acceso.cargando()) {
+          <span class="girando" aria-hidden="true"></span>
+        }
+        {{ acceso.cargando() ? 'Validando…' : 'Ingresar' }}
       </button>
       <button type="button" class="volver" [disabled]="acceso.cargando()" (click)="acceso.volver()">
         <span nz-icon nzType="arrow-left" nzTheme="outline"></span>
@@ -34,22 +50,35 @@
       </button>
     </form>
   } @else {
-    <form class="tarjeta" (submit)="alContinuar($event)">
-      <h1 class="paso-titulo">Ingresá tu CUIT</h1>
-      <input
-        class="entrada"
-        type="text"
-        inputmode="numeric"
-        maxlength="13"
-        autocomplete="off"
-        placeholder="CUIT"
-        [value]="cuit()"
-        (input)="alEscribirCuit($event)"
-      />
+    <form class="formulario" (submit)="alContinuar($event)">
+      <div>
+        <h1 class="paso-titulo">Ingresá con tu CUIT</h1>
+        <p class="ayuda" id="ayuda-cuit">Si hace falta confirmar que sos vos, te mandamos un código por WhatsApp.</p>
+      </div>
+      <div class="campo">
+        <label for="cuit">CUIT</label>
+        <input
+          id="cuit"
+          class="entrada"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="13"
+          placeholder="20123456789"
+          aria-describedby="ayuda-cuit"
+          [class.con-error]="acceso.error()"
+          [value]="cuit()"
+          (input)="alEscribirCuit($event)"
+          (blur)="alSalirCuit()"
+        />
+      </div>
       @if (acceso.error()) {
         <p class="error" role="alert">{{ acceso.error() }}</p>
       }
       <button type="submit" class="enviar" [disabled]="!puedeContinuar()">
+        @if (acceso.cargando()) {
+          <span class="girando" aria-hidden="true"></span>
+        }
         {{ acceso.cargando() ? 'Verificando…' : 'Continuar' }}
       </button>
     </form>

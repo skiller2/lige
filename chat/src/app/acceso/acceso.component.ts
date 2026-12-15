@@ -14,17 +14,27 @@ import { AccesoService } from './acceso.service';
 export class AccesoComponent {
   readonly acceso = inject(AccesoService);
 
-  readonly cuit = signal('');
+  readonly cuit = signal(this.acceso.cuit());
   readonly codigo = signal('');
-  readonly puedeContinuar = computed(() => this.cuit().trim().length > 0 && !this.acceso.cargando());
-  readonly puedeValidar = computed(() => this.codigo().trim().length > 0 && !this.acceso.cargando());
+  readonly puedeContinuar = computed(() => this.cuit().replace(/\D/g, '').length === 11 && !this.acceso.cargando());
+  readonly puedeValidar = computed(() => this.codigo().length === 6 && !this.acceso.cargando());
 
+  // Mientras se escribe no se modifica el campo: reescribirlo en cada tecla traba algunos teclados de celular
   alEscribirCuit(evento: Event): void {
     this.cuit.set((evento.target as HTMLInputElement).value);
   }
 
+  // Al salir del campo: 20123456789 -> 20-12345678-9 (mess saca los guiones al recibirlo)
+  alSalirCuit(): void {
+    const numeros = this.cuit().replace(/\D/g, '');
+    if (numeros.length === 11) this.cuit.set(`${numeros.slice(0, 2)}-${numeros.slice(2, 10)}-${numeros.slice(10)}`);
+  }
+
   alEscribirCodigo(evento: Event): void {
-    this.codigo.set((evento.target as HTMLInputElement).value);
+    const input = evento.target as HTMLInputElement;
+    const valor = input.value.replace(/\D/g, '').slice(0, 6);
+    if (input.value !== valor) input.value = valor;
+    this.codigo.set(valor);
   }
 
   alContinuar(evento: Event): void {

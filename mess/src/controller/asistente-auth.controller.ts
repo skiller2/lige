@@ -48,7 +48,9 @@ export class AsistenteAuthController extends BaseController {
       codigoWhatsappSiempre: valores.codigoWhatsappSiempre as boolean,
       diasCodigoWhatsapp: Number(valores.diasCodigoWhatsapp),
       minutosVencimientoCodigo: Number(valores.minutosVencimientoCodigo),
-      intentosCodigo: Number(valores.intentosCodigo)
+      intentosCodigo: Number(valores.intentosCodigo),
+      // Opcional, solo para pruebas: si tiene valor, el código se manda siempre a este número
+      telefonoPruebas: valores.telefonoPruebas ? String(valores.telefonoPruebas).replace(/\D/g, '') : ''
     }
   }
 
@@ -111,14 +113,22 @@ export class AsistenteAuthController extends BaseController {
     try {
       const { cuit, PersonalId, Telefono, nombre, auth } = await this.validarPersona(queryRunner, req.body?.cuit)
       const p = await this.getParametrosPwa(queryRunner)
+      const telefonoDestino = p.telefonoPruebas || Telefono
+      if (p.telefonoPruebas)
+        console.warn(`[asistente-auth] PWAWA tiene telefonoPruebas: el código de ${cuit} va a ${p.telefonoPruebas} y no a ${Telefono}`)
 
       const requiereCodigo = !auth || auth.FechaCodigo == null || auth.Codigo != null || p.codigoWhatsappSiempre || auth.DiasDesdeCodigo >= p.diasCodigoWhatsapp
       const codigoVigente = auth?.Codigo != null && auth.MinutosDesdeCodigo < p.minutosVencimientoCodigo
       let codigoEnviado = false
 
       if (requiereCodigo && !codigoVigente) {
-        if (botServer.status().bot_online != 'ONLINE')
+        // Solo para desarrollo, sin bot conectado: no se manda el WhatsApp y el código sale por consola
+        const simularEnvio = process.env.ASISTENTE_SIMULAR_ENVIO === 'true'
+        const estadoBot = botServer.status().bot_online
+        if (!simularEnvio && estadoBot != 'ONLINE') {
+          console.error(`[asistente-auth] No se envió el código: el bot no está online (estado: ${estadoBot ?? 'sin conectar'})`)
           throw new ClientException(MENSAJE_ERROR_ENVIO)
+        }
 
         const codigo = String(randomInt(100000, 1000000))
         // En una sola línea: con META va como parámetro de la plantilla
@@ -128,13 +138,17 @@ export class AsistenteAuthController extends BaseController {
         // FechaCodigo se leería como validado
         let envio: any
         try {
-          envio = await botServer.sendMsg(Telefono, texto)
+          if (simularEnvio) {
+            console.warn(`[asistente-auth] ENVÍO SIMULADO a ${telefonoDestino}: ${texto}`)
+            envio = { method: 'simulado' }
+          } else
+            envio = await botServer.sendMsg(telefonoDestino, texto)
         } catch (error) {
           envio = error
         }
         // BAILEY devuelve el error en lugar de lanzarlo: sin method el envío falló
         if (!envio?.method) {
-          console.error(`[asistente-auth] No se pudo enviar el código a ${Telefono}:`, envio)
+          console.error(`[asistente-auth] No se pudo enviar el código a ${telefonoDestino}:`, envio)
           throw new ClientException(MENSAJE_ERROR_ENVIO)
         }
 
@@ -151,7 +165,7 @@ export class AsistenteAuthController extends BaseController {
       this.jsonRes({
         requiereCodigo,
         codigoEnviado,
-        telefonoOculto: '…' + Telefono.slice(-4),
+        telefonoOculto: '…' + telefonoDestino.slice(-4),
         minutosVencimiento: p.minutosVencimientoCodigo,
         // El nombre se devuelve solo si entra sin código: con código lo devuelve validarCodigo,
         // así con solo un CUIT no se puede saber el nombre de la persona

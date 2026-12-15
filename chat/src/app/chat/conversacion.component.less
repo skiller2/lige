@@ -1,114 +1,158 @@
 @verde: #124734;
+@texto: #1f2c27;
+@texto-suave: #54656f;
+@borde: #dbe3df;
+
+// En pantallas anchas el contenido queda centrado en 720px y los fondos ocupan todo el ancho
+@margen: ~'max(16px, calc((100% - 720px) / 2))';
 
 :host {
   display: flex;
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  max-width: 720px;
-  margin: 0 auto;
-  background: #efeae2;
+  background: #f1f5f3;
+  color: @texto;
 }
 
 .cabecera {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  padding-top: calc(10px + env(safe-area-inset-top));
+  gap: 12px;
+  padding: 12px @margen;
+  padding-top: calc(12px + env(safe-area-inset-top));
   background: @verde;
   color: #fff;
 }
 
 .logo {
-  width: 36px;
-  height: 36px;
-  padding: 4px;
+  width: 44px;
+  height: 44px;
+  padding: 7px;
   border-radius: 50%;
   background: #fff;
+  object-fit: contain;
 }
 
 .titulo {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 .nombre {
+  font-size: 17px;
   font-weight: 600;
 }
 
 .subtitulo {
-  font-size: 12px;
-  opacity: 0.85;
+  font-size: 13px;
+  color: #d3e2db;
+}
+
+.salir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  font-size: 19px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+  }
 }
 
 .lista {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
+  gap: 10px;
+  padding: 16px @margen;
 }
 
 .burbuja {
-  max-width: 80%;
-  padding: 6px 10px;
-  border-radius: 8px;
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
-  font-size: 15px;
+  flex: none;
+  max-width: 82%;
+  padding: 10px 14px 8px;
+  border-radius: 18px;
+  font-size: 16px;
+  line-height: 1.4;
 
   &.enviada {
     align-self: flex-end;
-    background: #d9fdd3;
+    border-bottom-right-radius: 5px;
+    background: @verde;
+    color: #fff;
+
+    .hora {
+      color: #d3e2db;
+    }
   }
 
   &.recibida {
     align-self: flex-start;
+    border-bottom-left-radius: 5px;
     background: #fff;
   }
 }
 
 .contenido {
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .hora {
   margin-top: 2px;
-  font-size: 11px;
-  color: #667781;
+  font-size: 12px;
+  color: @texto-suave;
   text-align: right;
 }
 
 .opciones {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
+  gap: 8px;
+  margin: 8px 0 4px;
 }
 
 .opcion {
-  padding: 8px;
-  border: 1px solid #d1d7db;
-  border-radius: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid @verde;
+  border-radius: 12px;
   background: #fff;
   color: @verde;
   font: inherit;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
+
+  &:active {
+    background: #e6eeea;
+  }
 }
 
 .escribiendo {
   display: flex;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: 5px;
+  padding: 15px 16px;
 
   span {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #8696a0;
+    background: @verde;
     animation: punto 1.2s infinite ease-in-out;
 
     &:nth-child(2) {
@@ -136,30 +180,35 @@
 }
 
 .operaciones {
-  padding: 6px 12px 8px;
-  border-top: 1px solid #d1d7db;
-  background: #f0f2f5;
+  flex: none;
+  padding: 12px @margen 10px;
+  border-top: 1px solid @borde;
+  background: #fff;
 }
 
 .operaciones-titulo {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 24px;
-  margin-bottom: 6px;
-  font-size: 12px;
+  margin-bottom: 8px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: #54656f;
+  color: @texto-suave;
 }
 
 .volver {
   display: flex;
-  padding: 2px;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: -8px 0 -8px -12px;
   border: none;
+  border-radius: 50%;
   background: none;
   color: @verde;
+  font-size: 16px;
   cursor: pointer;
 }
 
@@ -172,21 +221,23 @@
 .accion {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 6px 10px 6px 6px;
-  border: 1px solid #e4e7eb;
-  border-radius: 10px;
+  gap: 10px;
+  min-height: 52px;
+  padding: 7px 10px 7px 8px;
+  border: 1px solid @borde;
+  border-radius: 14px;
   background: #fff;
-  color: #262626;
+  color: @texto;
   font: inherit;
   font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 
   &:active {
     border-color: var(--color);
+    background: #f1f5f3;
   }
 }
 
@@ -196,9 +247,9 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   color: var(--color);
   font-size: 18px;
 
@@ -213,9 +264,10 @@
 }
 
 .pie {
-  padding: 0 10px 8px;
-  padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  background: #f0f2f5;
+  flex: none;
+  padding: 0 @margen 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  background: #fff;
 }
 
 .formulario {
@@ -227,21 +279,33 @@
 .entrada {
   flex: 1;
   min-width: 0;
-  padding: 10px 14px;
-  border: none;
-  border-radius: 20px;
+  height: 48px;
+  padding: 0 18px;
+  border: 1px solid #b8c4be;
+  border-radius: 24px;
   background: #fff;
+  color: @texto;
   font: inherit;
   font-size: 16px;
   outline: none;
+
+  &::placeholder {
+    color: #6b7a73;
+  }
+
+  &:focus {
+    border-color: @verde;
+    box-shadow: 0 0 0 3px fade(@verde, 18%);
+  }
 }
 
 .enviar {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border: none;
   border-radius: 50%;
   background: @verde;
@@ -250,7 +314,34 @@
   cursor: pointer;
 
   &:disabled {
-    opacity: 0.5;
+    background: #dfe7e3;
+    color: #7d8d85;
     cursor: default;
+  }
+}
+
+.opcion:focus-visible,
+.accion:focus-visible,
+.volver:focus-visible,
+.enviar:focus-visible {
+  outline: 3px solid fade(@verde, 45%);
+  outline-offset: 2px;
+}
+
+@media (min-width: 600px) {
+  .acciones {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+// Con el teclado abierto queda poco alto: las operaciones pasan a una sola fila que se desliza
+@media (max-height: 520px) {
+  .acciones {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .accion {
+    flex: none;
   }
 }

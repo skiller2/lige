@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 
+import { AccesoService } from '../acceso/acceso.service';
 import { AccionRapida } from './chat.models';
 import { ChatService } from './chat.service';
 
@@ -15,6 +16,7 @@ import { ChatService } from './chat.service';
 })
 export class ConversacionComponent {
   readonly chat = inject(ChatService);
+  private readonly acceso = inject(AccesoService);
 
   readonly texto = signal('');
   readonly puedeEnviar = computed(() => this.texto().trim().length > 0);
@@ -49,6 +51,10 @@ export class ConversacionComponent {
     if (!this.puedeEnviar()) return;
     this.chat.enviar(this.texto());
     this.texto.set('');
+  }
+
+  alSalir(): void {
+    if (confirm('¿Querés salir? La próxima vez vas a tener que ingresar tu CUIT.')) this.acceso.salir();
   }
 
   private scrollAlFondo(): void {

@@ -1,16 +1,18 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
+import { AccesoService } from '../acceso/acceso.service';
 import { AccionRapida, ChatMensaje, ChatOpcion } from './chat.models';
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
+  private readonly acceso = inject(AccesoService);
   private contador = 0;
 
   private readonly _mensajes = signal<ChatMensaje[]>([
     {
       id: this.nuevoId(),
       role: 'assistant',
-      content: '¡Hola! Soy el asistente de Lince Seguridad. ¿En qué te puedo ayudar?',
+      content: this.saludo(),
       fecha: new Date(),
       estado: 'enviado'
     }
@@ -81,6 +83,12 @@ export class ChatService {
       fecha: new Date(),
       estado: 'enviado'
     };
+  }
+
+  // El servicio se crea al entrar a la conversación, cuando el ingreso ya dejó el nombre
+  private saludo(): string {
+    const nombre = this.acceso.nombre();
+    return `¡Hola${nombre ? ' ' + nombre : ''}! Soy el asistente de Lince Seguridad. ¿En qué te puedo ayudar?`;
   }
 
   private nuevoId(): string {

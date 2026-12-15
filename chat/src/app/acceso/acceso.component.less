@@ -1,108 +1,170 @@
 @verde: #124734;
+@texto: #1f2c27;
+@texto-suave: #54656f;
+@rojo: #cf1322;
 
 :host {
   display: flex;
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  max-width: 720px;
-  margin: 0 auto;
-  background: #efeae2;
+  overflow-y: auto;
+  background: @verde;
 }
 
-.cabecera {
+.marca {
   display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  padding-top: calc(10px + env(safe-area-inset-top));
-  background: @verde;
+  justify-content: center;
+  padding: 28px 24px;
+  padding-top: calc(28px + env(safe-area-inset-top));
   color: #fff;
+  text-align: center;
 }
 
 .logo {
-  width: 36px;
-  height: 36px;
-  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin-bottom: 16px;
   border-radius: 50%;
+  background: #fff;
+
+  img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+  }
+}
+
+.marca-nombre {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.marca-subtitulo {
+  margin-top: 4px;
+  font-size: 15px;
+  color: #d3e2db;
+}
+
+.panel {
+  flex: none;
+  padding: 28px 24px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
   background: #fff;
 }
 
-.titulo {
+.formulario {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
-}
-
-.nombre {
-  font-weight: 600;
-}
-
-.subtitulo {
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-.contenido {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px 12px;
-}
-
-.tarjeta {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  gap: 18px;
   max-width: 400px;
   margin: 0 auto;
-  padding: 20px 16px;
-  border-radius: 10px;
-  background: #f0f2f5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .paso-titulo {
-  margin: 0;
-  font-size: 18px;
+  margin: 0 0 6px;
+  font-size: 22px;
   font-weight: 600;
-  color: @verde;
+  line-height: 1.25;
+  color: @texto;
 }
 
 .ayuda {
   margin: 0;
-  font-size: 14px;
-  color: #54656f;
+  font-size: 15px;
+  line-height: 1.45;
+  color: @texto-suave;
+
+  strong {
+    color: @texto;
+    white-space: nowrap;
+  }
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  label {
+    font-size: 14px;
+    font-weight: 600;
+    color: @texto;
+  }
+}
+
+.entrada {
+  width: 100%;
+  height: 54px;
+  padding: 0 16px;
+  border: 1px solid #b8c4be;
+  border-radius: 12px;
+  background: #fff;
+  color: @texto;
+  font: inherit;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+
+  &::placeholder {
+    color: #8a9791;
+  }
+
+  &:focus {
+    border-color: @verde;
+    box-shadow: 0 0 0 3px fade(@verde, 18%);
+  }
+
+  &.con-error {
+    border-color: @rojo;
+  }
+}
+
+.entrada-codigo {
+  font-size: 26px;
+  letter-spacing: 8px;
+  text-align: center;
 }
 
 .error {
   margin: 0;
-  font-size: 14px;
-  color: #cf1322;
-}
-
-.entrada {
-  min-width: 0;
   padding: 10px 14px;
-  border: none;
-  border-radius: 20px;
-  background: #fff;
-  font: inherit;
-  font-size: 16px;
-  outline: none;
+  border-radius: 10px;
+  background: #fff1f0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #a8071a;
 }
 
 .enviar {
-  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 52px;
   border: none;
-  border-radius: 22px;
+  border-radius: 12px;
   background: @verde;
   color: #fff;
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
+  font-weight: 600;
   cursor: pointer;
 
+  &:active:not(:disabled) {
+    background: darken(@verde, 5%);
+  }
+
   &:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: default;
   }
 }
@@ -112,16 +174,70 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px;
+  min-height: 44px;
+  margin-top: -8px;
   border: none;
+  border-radius: 12px;
   background: none;
   color: @verde;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   cursor: pointer;
 
   &:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: default;
+  }
+}
+
+.enviar:focus-visible,
+.volver:focus-visible {
+  outline: 3px solid fade(@verde, 45%);
+  outline-offset: 2px;
+}
+
+.girando {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+
+.ingresando {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 120px;
+  margin: 0;
+  font-size: 16px;
+  color: @texto-suave;
+
+  .girando {
+    border-color: fade(@verde, 25%);
+    border-top-color: @verde;
+  }
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// En tablet y escritorio el panel pasa a ser una tarjeta centrada debajo de la marca
+@media (min-width: 600px) {
+  .marca {
+    flex: none;
+    margin-top: auto;
+  }
+
+  .panel {
+    width: 440px;
+    margin: 0 auto auto;
+    padding: 32px;
+    border-radius: 20px;
   }
 }
