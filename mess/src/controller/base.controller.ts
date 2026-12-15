@@ -355,6 +355,10 @@ export class BaseController {
 
     if (existsSync(this.pathDocuments + '/' + doc[0].DocumentoPath)) {
       const url = `${this.apiPath}/documentos/download/${DocumentoId}/${doc[0].DocumentoTipoCodigo}-${doc[0].DocumentoNombreArchivo}`;
+      // Se prueba la descarga antes de darlo por enviado
+      const descarga = await fetch(url, { method: 'HEAD' })
+      if (!descarga.ok)
+        throw new ClientException(`El documento no se pudo descargar (${descarga.status})`, url)
       return { url }
     } else {
       throw new ClientException(`Documento no localizado`, this.pathDocuments + '/' + doc[0].DocumentoPath)
