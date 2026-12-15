@@ -36,7 +36,7 @@ ordenVentaRouter.get("/precio/:ClienteId/:ClienteElementoDependienteId/:anio/:me
   ordenVentaController.getPrecioProducto(req, res, next);
 });
 
-ordenVentaRouter.post("/masiva", [authMiddleware.verifyToken, authMiddleware.hasGroup(['mOrdenVenta'])], (req, res, next) => {
+ordenVentaRouter.post("/masiva", [authMiddleware.verifyToken, authMiddleware.hasGroup(['mOrdenVenta', 'Liquidaciones'])], (req, res, next) => {
   ordenVentaController.setOrdenVentaMasiva(req, res, next);
 });
 
