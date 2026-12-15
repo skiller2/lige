@@ -353,6 +353,9 @@ export class BotServer {
           m.sendIt = true;
         } catch (error) {
           console.error(`[IA][${chatId}] Error enviando mensaje pendiente:`, error?.message);
+          // No se reintenta: se marca y se avisa a la persona, para no repetir el error cada 5 segundos
+          m.sendIt = 'ERROR'
+          await this.adapterProvider.sendMessage(chatId, 'Hubo un error, reintentá más tarde.', {}).catch(e => console.error(`[IA][${chatId}] No se pudo avisar el error: ${e?.message}`))
         } finally {
         }
       }
