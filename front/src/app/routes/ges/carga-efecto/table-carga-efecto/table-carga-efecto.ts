@@ -46,7 +46,7 @@ export class TableCargaEfectoComponent {
 
   ObjetivoId = input<number|null>(0);
 
-  columns = toSignal(this.apiService.getCols('/api/efecto/cols'), { initialValue: [] as Column[] })
+  columns = toSignal(this.apiService.getCols('/api/carga-efecto/cols'), { initialValue: [] as Column[] })
   gridData = resource({
     params: () => ({ ObjetivoId: this.ObjetivoId() }),
     loader: async ({ params }) => {
@@ -54,7 +54,6 @@ export class TableCargaEfectoComponent {
       this.loadingSrv.open({ type: 'spin', text: '' })
       try {
         const res = await firstValueFrom(this.apiService.getListEfectoByObjetivo(params.ObjetivoId));
-        // console.log('res: ',res);
         
         response = res;
       } catch (error) {}
