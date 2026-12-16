@@ -72,7 +72,7 @@
                 }
 
                 @if (msg.content && msg.role !== 'tool') {
-                <markdown [data]="msg.content"></markdown>
+                <markdown [data]="msg.content.documento || msg.content"></markdown>
                 } @else {
                 @if (msg.tool_name) {
                 <span>{{msg.tool_name}} response:</span>
