@@ -270,7 +270,7 @@ export class AsistenciaController extends BaseController {
 
   // Si la persona tiene foto vigente con vector facial: misma condición que getVectoresPersonalActivo de back
   // (foto más reciente con documento, vector del modelo actual y situación de revista 2, 10 o 12)
-  private async tieneVectorFacial(queryRunner: any, personalId: number) {
+  async tieneVectorFacial(queryRunner: any, personalId: number) {
     const fotos = await queryRunner.query(`
       SELECT TOP 1 foto.DocumentoImagenFotoId
       FROM DocumentoImagenFoto foto

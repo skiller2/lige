@@ -1,0 +1,49 @@
+<div [class]="'camara ' + estado()">
+  <video #video [muted]="true" autoplay playsinline aria-label="Vista previa de la cámara"></video>
+  @if (vista()) {
+    <img class="vista" [src]="vista()" alt="" />
+  }
+  @if (estado() === 'analizando') {
+    <span class="barrido" aria-hidden="true"></span>
+  }
+
+  <!-- Óvalo centrado en la cámara: la detección mide el desvío desde el centro del video -->
+  <svg class="marco" viewBox="0 0 300 400" aria-hidden="true">
+    <path class="velo" fill-rule="evenodd" d="M-3000-3000h6300v6400h-6300zM150 66a100 134 0 1 0 .01 0z" />
+    <ellipse class="pista" cx="150" cy="200" rx="100" ry="134" />
+    <path class="avance" [class.vacio]="progreso() === 0" pathLength="100" d="M150 66a100 134 0 1 1-.01 0z" [style.stroke-dashoffset]="100 - progreso() * 100" />
+    @if (estado() === 'correcto' || estado() === 'reintentar') {
+      <g transform="translate(150 334)">
+        <g class="sello">
+          <circle r="25" />
+          <path [attr.d]="estado() === 'correcto' ? 'M-9 1l6 6L9-6' : 'M-7-7L7 7M7-7L-7 7'" />
+        </g>
+      </g>
+    }
+  </svg>
+  @if (estado() === 'iniciando' || estado() === 'error') {
+    <span class="icono" nz-icon nzType="camera" nzTheme="outline" aria-hidden="true"></span>
+  }
+
+  <header class="cabecera">
+    @if (estado() !== 'analizando' && estado() !== 'correcto') {
+      <button type="button" class="volver" aria-label="Cambiar CUIT" (click)="acceso.volver()">
+        <span nz-icon nzType="arrow-left" nzTheme="outline"></span>
+      </button>
+    }
+    <span class="logo">
+      <img src="assets/logo-lince-simple.svg" alt="" />
+    </span>
+    Lince Seguridad
+  </header>
+</div>
+
+<main class="panel">
+  <div aria-live="polite">
+    <h1 class="titulo">{{ titulo() }}</h1>
+    <p class="mensaje">{{ mensaje() }}</p>
+  </div>
+  @if (estado() === 'reintentar' || estado() === 'error') {
+    <button type="button" class="reintentar" (click)="iniciar()">Intentar de nuevo</button>
+  }
+</main>

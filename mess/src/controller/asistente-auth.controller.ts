@@ -1,11 +1,17 @@
 import { BaseController, ClientException } from "./base.controller.ts";
 import type { NextFunction, Response } from "express";
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { botServer, dbServer } from "../index.ts";
+import { asistenciaController } from "./controller.module.ts";
 
-// Ingreso a la PWA de asociados (/chat) por CUIT y código enviado por WhatsApp.
+// Ingreso a la PWA de asociados (/chat), con un solo teléfono vinculado por persona (credencial WebAuthn):
+// - Sin teléfono vinculado: CUIT, código enviado por WhatsApp, foto de la cara y vinculación del teléfono.
+// - Con teléfono vinculado: CUIT, código solo si lo pide PWAWA, y confirmación con el teléfono.
+// La sesión se abre recién al vincular o al confirmar con el teléfono. Salir desvincula.
+// AsistenteAuth.WebAuthn es el id de la credencial y PublicKey su clave pública, los dos en base64url.
 // Lectura de AsistenteAuth.Codigo / FechaCodigo:
-// - FechaCodigo NULL: nunca validó un código.
+// - FechaCodigo NULL: nunca validó un código o salió de la app; se le pide uno nuevo.
 // - Codigo con valor: código pendiente de validar; vence según los minutos desde FechaCodigo.
 // - Codigo NULL (con FechaCodigo): ya validó; se cuentan los días desde FechaCodigo para volver a pedirlo.
 
@@ -13,18 +19,154 @@ import { botServer, dbServer } from "../index.ts";
 const PARAMETRO_PWA = 'PWAWA'
 // Valores numéricos obligatorios del parámetro (codigoWhatsappSiempre es booleano y se valida aparte)
 const CAMPOS_NUMERICOS_PWA = ['diasCodigoWhatsapp', 'minutosVencimientoCodigo', 'intentosCodigo']
+// Parámetro general con la detección del rostro; el umbral de similitud lo usa solo back
+const PARAMETRO_ROSTRO = 'ROSTR'
+const CAMPOS_DETECCION = ['intervaloDeteccionMs', 'tiempoEstableMs', 'tamanioMinimoRostro', 'desvioMaximoCentro', 'confianzaMinimaDeteccion', 'ladoFoto']
 const MENSAJE_NO_DISPONIBLE = 'El ingreso al asistente no está disponible en este momento. Probá más tarde.'
 const MENSAJE_ERROR_ENVIO = 'No pudimos enviarte el código por WhatsApp. Probá de nuevo en unos minutos.'
-// Situaciones de revista habilitadas: las mismas que getPersonaState
-const SITUACIONES_HABILITADAS = [2, 9, 23, 12, 10, 16, 28, 18, 26, 11, 20, 22]
+// Situaciones de revista habilitadas: las de las personas cuya cara compara back (getVectoresPersonalActivo)
+const SITUACIONES_HABILITADAS = [2, 10, 12]
+const MENSAJE_SIN_FOTO = 'No pudimos verificar tu identidad porque no tenemos una foto tuya válida. Comunicate con Personal.'
+const MENSAJE_CARA_FALLIDA = 'No pudimos verificar tu identidad. Comunicate con Personal.'
+const MENSAJE_ERROR_CARA = 'No pudimos verificar tu foto. Probá de nuevo en unos minutos.'
+const MENSAJE_PROCESO_VENCIDO = 'La verificación venció. Volvé a ingresar tu CUIT.'
+const MENSAJE_DESHABILITADO = 'Tu acceso al asistente está deshabilitado. Comunicate con Lince.'
+const MENSAJE_NO_CONFIRMADO = 'No pudimos confirmar que sos vos. Probá de nuevo.'
+const MENSAJE_OTRO_TELEFONO = 'Ya tenés otro teléfono vinculado. Para cambiarlo, comunicate con soporte.'
+const INTENTOS_CARA = 3
+const VIGENCIA_PROCESO_MS = 10 * 60 * 1000
+const COOKIE_PROCESO = 'asistente-proceso'
+const COOKIE_SESION = 'asistente-sesion'
+// ES256, el algoritmo que soportan todos los teléfonos
+const ALGORITMOS_WEBAUTHN = [-7]
+// Tamaño de las columnas PublicKey y WebAuthn de AsistenteAuth
+const LARGO_MAXIMO_CREDENCIAL = 255
+const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'strict' as const, path: '/mess/api' }
+
+type PasoProceso = 'cara' | 'vincular' | 'autenticar'
+
+// Ingreso en curso: el paso es el único que se acepta a continuación
+type ProcesoIngreso = {
+  PersonalId: number
+  cuit: string
+  nombre: string
+  paso: PasoProceso
+  intentosCara: number
+  comparando: boolean
+  // Desafío WebAuthn pendiente, de un solo uso
+  desafio: string
+  vence: number
+}
+
+type SesionAsistente = {
+  PersonalId: number
+  credencial: string
+}
 
 export class AsistenteAuthController extends BaseController {
 
-  // Variables del parámetro general PWAWA, sin valores por defecto: si falta algo falla solo este pedido
-  private async getParametrosPwa(queryRunner: any) {
-    const rows = await queryRunner.query(`SELECT Parametros FROM ParametroGeneral WHERE ParametroGeneralCodigo = @0`, [PARAMETRO_PWA])
+  // Ingresos en curso por id opaco, que viaja en la cookie: la persona sale siempre de acá, nunca del body
+  private procesos = new Map<string, ProcesoIngreso>()
+
+  // Sesiones abiertas por id opaco, que viaja en otra cookie
+  private sesiones = new Map<string, SesionAsistente>()
+
+  private crearProceso(res: Response, PersonalId: number, cuit: string, nombre: string, paso: PasoProceso) {
+    const ahora = Date.now()
+    for (const [idProceso, proceso] of this.procesos)
+      if (proceso.vence <= ahora) this.procesos.delete(idProceso)
+
+    const id = randomBytes(32).toString('base64url')
+    this.procesos.set(id, { PersonalId, cuit, nombre, paso, intentosCara: 0, comparando: false, desafio: '', vence: ahora + VIGENCIA_PROCESO_MS })
+    res.cookie(COOKIE_PROCESO, id, { ...OPCIONES_COOKIE, maxAge: VIGENCIA_PROCESO_MS })
+  }
+
+  private borrarProceso(res: Response, id: string) {
+    this.procesos.delete(id)
+    res.clearCookie(COOKIE_PROCESO, OPCIONES_COOKIE)
+  }
+
+  private leerCookie(req: any, nombre: string) {
+    const cookie = String(req.headers.cookie ?? '').split(';').map(c => c.trim()).find(c => c.startsWith(`${nombre}=`))
+    return cookie ? cookie.slice(nombre.length + 1) : ''
+  }
+
+  // Ingreso en curso de la cookie, solo si está vigente y en el paso indicado
+  private getProceso(req: any, paso: PasoProceso) {
+    const id = this.leerCookie(req, COOKIE_PROCESO)
+    const proceso = this.procesos.get(id)
+    if (!proceso || proceso.paso !== paso || proceso.vence <= Date.now()) return null
+    return { id, proceso }
+  }
+
+  // Termina el ingreso: queda una sola sesión por persona. La cookie no lleva vencimiento, dura
+  // hasta que se cierra el navegador
+  private abrirSesion(res: Response, idProceso: string, PersonalId: number, credencial: string) {
+    for (const [idSesion, sesion] of this.sesiones)
+      if (sesion.PersonalId === PersonalId) this.sesiones.delete(idSesion)
+
+    const id = randomBytes(32).toString('base64url')
+    this.sesiones.set(id, { PersonalId, credencial })
+    res.cookie(COOKIE_SESION, id, OPCIONES_COOKIE)
+    this.borrarProceso(res, idProceso)
+  }
+
+  // Sesión de la cookie, o null. Se controla siempre contra la base: si se deshabilitó a la persona o
+  // se cambió la credencial, la sesión deja de valer
+  async getSesion(req: any, queryRunner: any) {
+    const id = this.leerCookie(req, COOKIE_SESION)
+    const sesion = this.sesiones.get(id)
+    if (!sesion) return null
+
+    const auth = await this.getAuth(queryRunner, sesion.PersonalId)
+    if (!auth?.IndActivo || auth.WebAuthn !== sesion.credencial) {
+      this.sesiones.delete(id)
+      return null
+    }
+    return { id, PersonalId: sesion.PersonalId }
+  }
+
+  // Dominio y origen de la PWA: salen solo del .env, nunca de los headers del pedido
+  private getConfigWebAuthn() {
+    const rpID = process.env.WEBAUTHN_RP_ID
+    const origin = process.env.WEBAUTHN_ORIGIN
+    if (!rpID || !origin) {
+      console.error('[asistente-auth] Falta WEBAUTHN_RP_ID o WEBAUTHN_ORIGIN en el .env: no se puede vincular ni confirmar con el teléfono')
+      throw new ClientException(MENSAJE_NO_DISPONIBLE)
+    }
+    return { rpID, origin }
+  }
+
+  // La comparación de la cara con la foto del legajo la hace back (registro-asistencia)
+  private async compararRostro(PersonalId: number, foto: string) {
+    const base_url = process.env.URL_BACK_API
+    if (!base_url) {
+      console.error('[asistente-auth] Falta URL_BACK_API en el .env: no se puede comparar la cara')
+      throw new ClientException(MENSAJE_NO_DISPONIBLE)
+    }
+
+    try {
+      const response = await fetch(`${base_url}/api/registro-asistencia/comparar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ PersonalId, foto }),
+        signal: AbortSignal.timeout(30000)
+      })
+      const responsejson: any = await response.json()
+      if (response.status != 200 || typeof responsejson?.data?.tieneVector !== 'boolean')
+        throw new Error(`back respondió ${response.status}: ${responsejson?.msg}`)
+      return responsejson.data
+    } catch (error) {
+      console.error(`[asistente-auth] No se pudo comparar la cara de PersonalId ${PersonalId}:`, error)
+      throw new ClientException(MENSAJE_ERROR_CARA)
+    }
+  }
+
+  // JSON de un parámetro general, sin valores por defecto: si falta algo falla solo este pedido
+  private async leerParametro(queryRunner: any, codigo: string, camposNumericos: string[], camposBooleanos: string[] = []) {
+    const rows = await queryRunner.query(`SELECT Parametros FROM ParametroGeneral WHERE ParametroGeneralCodigo = @0`, [codigo])
     if (!rows.length) {
-      console.error(`[asistente-auth] No se encontró el parámetro general ${PARAMETRO_PWA}`)
+      console.error(`[asistente-auth] No se encontró el parámetro general ${codigo}`)
       throw new ClientException(MENSAJE_NO_DISPONIBLE)
     }
 
@@ -32,17 +174,29 @@ export class AsistenteAuthController extends BaseController {
     try {
       valores = JSON.parse(rows[0].Parametros)
     } catch (_e) {
-      console.error(`[asistente-auth] El parámetro general ${PARAMETRO_PWA} no tiene un formato JSON válido`)
+      console.error(`[asistente-auth] El parámetro general ${codigo} no tiene un formato JSON válido`)
       throw new ClientException(MENSAJE_NO_DISPONIBLE)
     }
 
-    const faltantes = CAMPOS_NUMERICOS_PWA.filter(campo => valores?.[campo] == null || !Number.isFinite(Number(valores[campo])))
-    if (typeof valores?.codigoWhatsappSiempre !== 'boolean')
-      faltantes.push('codigoWhatsappSiempre')
+    const faltantes = [
+      ...camposNumericos.filter(campo => valores?.[campo] == null || !Number.isFinite(Number(valores[campo]))),
+      ...camposBooleanos.filter(campo => typeof valores?.[campo] !== 'boolean')
+    ]
     if (faltantes.length) {
-      console.error(`[asistente-auth] Al parámetro general ${PARAMETRO_PWA} le faltan valores: ${faltantes.join(', ')}`)
+      console.error(`[asistente-auth] Al parámetro general ${codigo} le faltan valores: ${faltantes.join(', ')}`)
       throw new ClientException(MENSAJE_NO_DISPONIBLE)
     }
+    return valores
+  }
+
+  // Detección del rostro en la pantalla de la PWA: la misma configuración que registro-asistencia
+  private async getParametrosDeteccion(queryRunner: any) {
+    const valores = await this.leerParametro(queryRunner, PARAMETRO_ROSTRO, CAMPOS_DETECCION)
+    return Object.fromEntries(CAMPOS_DETECCION.map(campo => [campo, Number(valores[campo])]))
+  }
+
+  private async getParametrosPwa(queryRunner: any) {
+    const valores = await this.leerParametro(queryRunner, PARAMETRO_PWA, CAMPOS_NUMERICOS_PWA, ['codigoWhatsappSiempre'])
 
     return {
       codigoWhatsappSiempre: valores.codigoWhatsappSiempre as boolean,
@@ -69,7 +223,7 @@ export class AsistenteAuthController extends BaseController {
 
   private async getAuth(queryRunner: any, PersonalId: number) {
     const rows = await queryRunner.query(`
-      SELECT IndActivo, Codigo, FechaCodigo, DATEDIFF(MINUTE, FechaCodigo, GETDATE()) MinutosDesdeCodigo, DATEDIFF(DAY, FechaCodigo, GETDATE()) DiasDesdeCodigo
+      SELECT IndActivo, WebAuthn, PublicKey, Codigo, FechaCodigo, DATEDIFF(MINUTE, FechaCodigo, GETDATE()) MinutosDesdeCodigo, DATEDIFF(DAY, FechaCodigo, GETDATE()) DiasDesdeCodigo
       FROM AsistenteAuth WHERE PersonalId = @0
     `, [PersonalId])
     return rows[0]
@@ -85,20 +239,20 @@ export class AsistenteAuthController extends BaseController {
     if (personas.length == 0)
       throw new ClientException('No encontramos un asociado con ese CUIT.')
     // Se cuentan personas distintas: dos situaciones de revista vigentes superpuestas repiten la
-    // fila del mismo PersonalId, y en ese caso se toma la primera, como getPersonaState
+    // fila del mismo PersonalId, y en ese caso alcanza con que una esté habilitada, como en back
     if (new Set(personas.map((p: any) => p.PersonalId)).size > 1)
       throw new ClientException('Se encontraron varias personas con ese CUIT, comunicate con Personal.')
-    const persona = personas[0]
+    const persona = personas.find((p: any) => SITUACIONES_HABILITADAS.includes(p.PersonalSituacionRevistaSituacionId))
 
-    if (!SITUACIONES_HABILITADAS.includes(persona.PersonalSituacionRevistaSituacionId))
-      throw new ClientException(`No se encuentra dentro de una situación de revista habilitada para realizar operaciones por este medio ${persona.PersonalSituacionRevistaSituacionId}.`)
+    if (!persona)
+      throw new ClientException('No tenés permiso para usar esta aplicación. Comunicate con Personal.')
 
     if (!persona.Telefono || persona.CodigoRegistro != null)
       throw new ClientException('No tenés un teléfono registrado para recibir el código. Escribile al bot de Lince por WhatsApp para registrarlo y volvé a intentar.')
 
     const auth = await this.getAuth(queryRunner, persona.PersonalId)
     if (auth && !auth.IndActivo)
-      throw new ClientException('Tu acceso al asistente está deshabilitado. Comunicate con Lince.')
+      throw new ClientException(MENSAJE_DESHABILITADO)
 
     // Primer nombre, igual que getPersonaState
     const tmpName = String(persona.name ?? '').trim().split(" ")[0].trim()
@@ -117,11 +271,18 @@ export class AsistenteAuthController extends BaseController {
       if (p.telefonoPruebas)
         console.warn(`[asistente-auth] PWAWA tiene telefonoPruebas: el código de ${cuit} va a ${p.telefonoPruebas} y no a ${Telefono}`)
 
-      const requiereCodigo = !auth || auth.FechaCodigo == null || auth.Codigo != null || p.codigoWhatsappSiempre || auth.DiasDesdeCodigo >= p.diasCodigoWhatsapp
+      const requiereCodigo = !auth || !auth.WebAuthn || auth.FechaCodigo == null || auth.Codigo != null || p.codigoWhatsappSiempre || auth.DiasDesdeCodigo >= p.diasCodigoWhatsapp
+      // Sin código se confirma con el teléfono vinculado: nunca se entra solo con el CUIT
+      if (!requiereCodigo) {
+        this.crearProceso(res, PersonalId, cuit, nombre, 'autenticar')
+        this.jsonRes({ requiereCodigo, paso: 'autenticar' }, res)
+        return
+      }
+
       const codigoVigente = auth?.Codigo != null && auth.MinutosDesdeCodigo < p.minutosVencimientoCodigo
       let codigoEnviado = false
 
-      if (requiereCodigo && !codigoVigente) {
+      if (!codigoVigente) {
         // Solo para desarrollo, sin bot conectado: no se manda el WhatsApp y el código sale por consola
         const simularEnvio = process.env.ASISTENTE_SIMULAR_ENVIO === 'true'
         const estadoBot = botServer.status().bot_online
@@ -159,18 +320,35 @@ export class AsistenteAuthController extends BaseController {
         codigoEnviado = true
       }
 
-      if (!requiereCodigo)
-        await queryRunner.query(`UPDATE AsistenteAuth SET UltimoAcceso=GETDATE() WHERE PersonalId=@0`, [PersonalId])
-
+      // El nombre se devuelve recién al terminar el ingreso: con solo un CUIT no se puede saber de quién es
       this.jsonRes({
         requiereCodigo,
         codigoEnviado,
         telefonoOculto: '…' + telefonoDestino.slice(-4),
-        minutosVencimiento: p.minutosVencimientoCodigo,
-        // El nombre se devuelve solo si entra sin código: con código lo devuelve validarCodigo,
-        // así con solo un CUIT no se puede saber el nombre de la persona
-        nombre: requiereCodigo ? '' : nombre
+        minutosVencimiento: p.minutosVencimientoCodigo
       }, res)
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Al salir se desvincula el teléfono: el próximo ingreso pide código y cara, en este u otro teléfono
+  async salir(req: any, res: Response, next: NextFunction) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      const sesion = await this.getSesion(req, queryRunner)
+      if (!sesion)
+        throw new ClientException('Tu sesión venció. Cerrá y volvé a abrir la aplicación para salir.')
+
+      await queryRunner.query(`UPDATE AsistenteAuth SET PublicKey=NULL, WebAuthn=NULL, Codigo=NULL, FechaCodigo=NULL WHERE PersonalId=@0`, [sesion.PersonalId])
+
+      this.sesiones.delete(sesion.id)
+      res.clearCookie(COOKIE_SESION, OPCIONES_COOKIE)
+
+      this.jsonRes({ salio: true }, res)
     } catch (error) {
       return next(error)
     } finally {
@@ -182,7 +360,7 @@ export class AsistenteAuthController extends BaseController {
     const usuario = 'anon'
     const queryRunner = await dbServer.connection(usuario)
     try {
-      const { PersonalId, nombre, auth } = await this.validarPersona(queryRunner, req.body?.cuit)
+      const { cuit, PersonalId, nombre, auth } = await this.validarPersona(queryRunner, req.body?.cuit)
       const p = await this.getParametrosPwa(queryRunner)
 
       if (!auth || auth.Codigo == null)
@@ -194,9 +372,298 @@ export class AsistenteAuthController extends BaseController {
         throw new ClientException('El código no es correcto.')
       }
 
-      await queryRunner.query(`UPDATE AsistenteAuth SET Codigo=NULL, UltimoAcceso=GETDATE() WHERE PersonalId=@0`, [PersonalId])
+      // La cara se verifica solo al vincular: con un teléfono ya vinculado se confirma con ese teléfono
+      const vinculado = !!auth.WebAuthn
+      const tieneVector = vinculado || await asistenciaController.tieneVectorFacial(queryRunner, PersonalId)
+      const deteccion = vinculado ? null : await this.getParametrosDeteccion(queryRunner)
 
-      this.jsonRes({ validado: true, nombre }, res)
+      // Con dos pedidos a la vez, el código lo consume uno solo
+      const [consumo] = await queryRunner.query(
+        `UPDATE AsistenteAuth SET Codigo=NULL, UltimoAcceso=GETDATE() WHERE PersonalId=@0 AND Codigo=@1; SELECT @@ROWCOUNT AS actualizadas`,
+        [PersonalId, auth.Codigo]
+      )
+      if (!consumo.actualizadas)
+        throw new ClientException('El código no es correcto.')
+
+      if (vinculado) {
+        this.crearProceso(res, PersonalId, cuit, nombre, 'autenticar')
+        this.jsonRes({ validado: true, paso: 'autenticar' }, res)
+        return
+      }
+
+      if (!tieneVector) {
+        this.jsonRes({ validado: true, paso: 'aviso', mensaje: MENSAJE_SIN_FOTO }, res)
+        return
+      }
+
+      this.crearProceso(res, PersonalId, cuit, nombre, 'cara')
+      this.jsonRes({ validado: true, paso: 'cara', deteccion }, res)
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Foto de la cara de la persona que validó el código: se compara con la de su legajo
+  async rostro(req: any, res: Response, next: NextFunction) {
+    try {
+      const actual = this.getProceso(req, 'cara')
+      if (!actual) {
+        this.jsonRes({ paso: 'cuit', mensaje: MENSAJE_PROCESO_VENCIDO }, res)
+        return
+      }
+      const { id, proceso } = actual
+
+      const foto = String(req.body?.foto ?? '')
+      if (!foto)
+        throw new ClientException('Falta la foto. Sacala de nuevo.')
+      // Se compara una foto por vez, para que dos pedidos juntos no ganen intentos
+      if (proceso.comparando)
+        throw new ClientException('Todavía estamos verificando tu foto. Esperá unos segundos.')
+
+      // El intento se cuenta antes de comparar y se devuelve si no se pudo comparar
+      proceso.comparando = true
+      proceso.intentosCara++
+      let comparacion: any
+      try {
+        comparacion = await this.compararRostro(proceso.PersonalId, foto)
+      } catch (error) {
+        proceso.intentosCara--
+        throw error
+      } finally {
+        proceso.comparando = false
+      }
+
+      // Si venció mientras se comparaba, crearProceso pudo borrarlo
+      if (this.procesos.get(id) !== proceso) {
+        this.jsonRes({ paso: 'cuit', mensaje: MENSAJE_PROCESO_VENCIDO }, res)
+        return
+      }
+
+      if (!comparacion.tieneVector) {
+        this.borrarProceso(res, id)
+        this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_SIN_FOTO }, res)
+        return
+      }
+
+      if (comparacion.rostrosDetectados !== 1) {
+        proceso.intentosCara--
+        const mensaje = comparacion.rostrosDetectados > 1
+          ? 'Tiene que aparecer solo tu cara en la foto.'
+          : 'No vemos tu cara. Ponete de frente y con buena luz.'
+        this.jsonRes({ paso: 'cara', mensaje, intentosRestantes: null }, res)
+        return
+      }
+
+      if (!comparacion.encontrado) {
+        const intentosRestantes = INTENTOS_CARA - proceso.intentosCara
+        if (intentosRestantes <= 0) {
+          this.borrarProceso(res, id)
+          this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_CARA_FALLIDA }, res)
+          return
+        }
+        this.jsonRes({ paso: 'cara', mensaje: 'Tu cara no coincide con la foto que tenemos.', intentosRestantes }, res)
+        return
+      }
+
+      // Único lugar que habilita la vinculación: la credencial se graba solo si la cara coincidió
+      proceso.paso = 'vincular'
+      this.jsonRes({ paso: 'vincular' }, res)
+    } catch (error) {
+      return next(error)
+    }
+  }
+
+  // Opciones para crear la credencial en el teléfono, con un desafío nuevo
+  async opcionesVincular(req: any, res: Response, next: NextFunction) {
+    try {
+      const actual = this.getProceso(req, 'vincular')
+      if (!actual) {
+        this.jsonRes({ paso: 'cuit', mensaje: MENSAJE_PROCESO_VENCIDO }, res)
+        return
+      }
+      const { proceso } = actual
+      const { rpID } = this.getConfigWebAuthn()
+
+      const opciones = await generateRegistrationOptions({
+        rpName: 'Lince Seguridad',
+        rpID,
+        userName: proceso.cuit,
+        userDisplayName: proceso.nombre,
+        userID: new TextEncoder().encode(String(proceso.PersonalId)),
+        attestationType: 'none',
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+        supportedAlgorithmIDs: ALGORITMOS_WEBAUTHN
+      })
+      proceso.desafio = opciones.challenge
+
+      this.jsonRes({ paso: 'vincular', opciones }, res)
+    } catch (error) {
+      return next(error)
+    }
+  }
+
+  // Graba la credencial creada en el teléfono y abre la sesión
+  async vincular(req: any, res: Response, next: NextFunction) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      const actual = this.getProceso(req, 'vincular')
+      if (!actual) {
+        this.jsonRes({ paso: 'cuit', mensaje: MENSAJE_PROCESO_VENCIDO }, res)
+        return
+      }
+      const { id, proceso } = actual
+      const { PersonalId } = proceso
+      const { rpID, origin } = this.getConfigWebAuthn()
+
+      const desafio = proceso.desafio
+      proceso.desafio = ''
+      let verificacion: any
+      try {
+        if (!desafio) throw new Error('No hay un desafío pendiente')
+        verificacion = await verifyRegistrationResponse({
+          response: req.body?.respuesta,
+          expectedChallenge: desafio,
+          expectedOrigin: origin,
+          expectedRPID: rpID,
+          requireUserVerification: true,
+          supportedAlgorithmIDs: ALGORITMOS_WEBAUTHN
+        })
+        if (!verificacion.verified) throw new Error('La credencial no pasó la verificación')
+      } catch (error) {
+        console.error(`[asistente-auth] No se pudo vincular el teléfono de PersonalId ${PersonalId}:`, error)
+        throw new ClientException(MENSAJE_NO_CONFIRMADO)
+      }
+
+      const credencial: string = verificacion.registrationInfo.credential.id
+      const clavePublica = Buffer.from(verificacion.registrationInfo.credential.publicKey).toString('base64url')
+      if (credencial.length > LARGO_MAXIMO_CREDENCIAL || clavePublica.length > LARGO_MAXIMO_CREDENCIAL) {
+        console.error(`[asistente-auth] La credencial de PersonalId ${PersonalId} no entra en AsistenteAuth: id de ${credencial.length} y clave de ${clavePublica.length} caracteres`)
+        throw new ClientException('No pudimos vincular este teléfono. Comunicate con soporte.')
+      }
+
+      await queryRunner.startTransaction()
+
+      // Con bloqueo: dos teléfonos a la vez no pueden quedar vinculados
+      const filas = await queryRunner.query(
+        `SELECT WebAuthn, IndActivo FROM AsistenteAuth WITH (UPDLOCK, HOLDLOCK) WHERE PersonalId=@0`,
+        [PersonalId]
+      )
+      if (!filas[0]?.IndActivo)
+        throw new ClientException(MENSAJE_DESHABILITADO)
+      if (filas[0].WebAuthn) {
+        await queryRunner.rollbackTransaction()
+        this.borrarProceso(res, id)
+        this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_OTRO_TELEFONO }, res)
+        return
+      }
+
+      await queryRunner.query(
+        `UPDATE AsistenteAuth SET PublicKey=@1, WebAuthn=@2, FechaVinculacion=GETDATE(), UltimoAcceso=GETDATE() WHERE PersonalId=@0`,
+        [PersonalId, clavePublica, credencial]
+      )
+
+      await queryRunner.commitTransaction()
+
+      this.abrirSesion(res, id, PersonalId, credencial)
+      this.jsonRes({ paso: 'listo', nombre: proceso.nombre }, res)
+    } catch (error) {
+      await this.rollbackTransaction(queryRunner)
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Opciones para confirmar con el teléfono vinculado, con un desafío nuevo
+  async opcionesAutenticar(req: any, res: Response, next: NextFunction) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      const actual = this.getProceso(req, 'autenticar')
+      if (!actual) {
+        this.jsonRes({ paso: 'cuit', mensaje: MENSAJE_PROCESO_VENCIDO }, res)
+        return
+      }
+      const { id, proceso } = actual
+      const { rpID } = this.getConfigWebAuthn()
+
+      const auth = await this.getAuth(queryRunner, proceso.PersonalId)
+      if (!auth?.IndActivo)
+        throw new ClientException(MENSAJE_DESHABILITADO)
+      // Se desvinculó después de identificarse: hay que empezar de nuevo
+      if (!auth.WebAuthn) {
+        this.borrarProceso(res, id)
+        this.jsonRes({ paso: 'cuit', mensaje: MENSAJE_PROCESO_VENCIDO }, res)
+        return
+      }
+
+      const opciones = await generateAuthenticationOptions({
+        rpID,
+        allowCredentials: [{ id: auth.WebAuthn, transports: ['internal'] }],
+        userVerification: 'required'
+      })
+      proceso.desafio = opciones.challenge
+
+      this.jsonRes({ paso: 'autenticar', opciones }, res)
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Comprueba la firma del teléfono vinculado y abre la sesión
+  async autenticar(req: any, res: Response, next: NextFunction) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      const actual = this.getProceso(req, 'autenticar')
+      if (!actual) {
+        this.jsonRes({ paso: 'cuit', mensaje: MENSAJE_PROCESO_VENCIDO }, res)
+        return
+      }
+      const { id, proceso } = actual
+      const { PersonalId } = proceso
+      const { rpID, origin } = this.getConfigWebAuthn()
+
+      const desafio = proceso.desafio
+      proceso.desafio = ''
+
+      const auth = await this.getAuth(queryRunner, PersonalId)
+      if (!auth?.IndActivo)
+        throw new ClientException(MENSAJE_DESHABILITADO)
+
+      try {
+        if (!desafio) throw new Error('No hay un desafío pendiente')
+        if (!auth.WebAuthn || !auth.PublicKey) throw new Error('No hay un teléfono vinculado')
+        const verificacion = await verifyAuthenticationResponse({
+          response: req.body?.respuesta,
+          expectedChallenge: desafio,
+          expectedOrigin: origin,
+          expectedRPID: rpID,
+          // AsistenteAuth no tiene columna para el contador de usos: con 0 no se controla
+          credential: { id: auth.WebAuthn, publicKey: new Uint8Array(Buffer.from(auth.PublicKey, 'base64url')), counter: 0 },
+          requireUserVerification: true
+        })
+        if (!verificacion.verified) throw new Error('La firma no es válida')
+      } catch (error) {
+        console.error(`[asistente-auth] No se pudo confirmar el teléfono de PersonalId ${PersonalId}:`, error)
+        throw new ClientException(MENSAJE_NO_CONFIRMADO)
+      }
+
+      // Se vuelve a exigir la misma credencial activa, por si cambió mientras se verificaba
+      const [acceso] = await queryRunner.query(
+        `UPDATE AsistenteAuth SET UltimoAcceso=GETDATE() WHERE PersonalId=@0 AND IndActivo=1 AND WebAuthn=@1; SELECT @@ROWCOUNT AS actualizadas`,
+        [PersonalId, auth.WebAuthn]
+      )
+      if (!acceso.actualizadas)
+        throw new ClientException(MENSAJE_NO_CONFIRMADO)
+
+      this.abrirSesion(res, id, PersonalId, auth.WebAuthn)
+      this.jsonRes({ paso: 'listo', nombre: proceso.nombre }, res)
     } catch (error) {
       return next(error)
     } finally {

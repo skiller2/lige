@@ -12,3 +12,27 @@ asistenteAuthRouter.post(`${base}/identificar`, [], (req, res, next) => {
 asistenteAuthRouter.post(`${base}/validar`, [], (req, res, next) => {
   asistenteAuthController.validarCodigo(req, res, next);
 });
+
+asistenteAuthRouter.post(`${base}/rostro`, [], (req, res, next) => {
+  asistenteAuthController.rostro(req, res, next);
+});
+
+asistenteAuthRouter.post(`${base}/vincular/opciones`, [], (req, res, next) => {
+  asistenteAuthController.opcionesVincular(req, res, next);
+});
+
+asistenteAuthRouter.post(`${base}/vincular`, [], (req, res, next) => {
+  asistenteAuthController.vincular(req, res, next);
+});
+
+asistenteAuthRouter.post(`${base}/autenticar/opciones`, [], (req, res, next) => {
+  asistenteAuthController.opcionesAutenticar(req, res, next);
+});
+
+asistenteAuthRouter.post(`${base}/autenticar`, [], (req, res, next) => {
+  asistenteAuthController.autenticar(req, res, next);
+});
+
+asistenteAuthRouter.post(`${base}/salir`, [], (req, res, next) => {
+  asistenteAuthController.salir(req, res, next);
+});

@@ -54,7 +54,7 @@ export class ConversacionComponent {
   }
 
   alSalir(): void {
-    if (confirm('¿Querés salir? La próxima vez vas a tener que ingresar tu CUIT.')) this.acceso.salir();
+    if (confirm('¿Querés salir? Se va a desvincular este teléfono. Para volver a entrar vas a tener que verificar tu identidad de nuevo, con código de WhatsApp y cara.')) this.acceso.salir();
   }
 
   private scrollAlFondo(): void {

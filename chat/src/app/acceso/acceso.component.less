@@ -221,6 +221,41 @@
   }
 }
 
+.aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 280px;
+  text-align: center;
+}
+
+.aviso-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #fff1f0;
+  font-size: 48px;
+  color: @rojo;
+
+  &.telefono {
+    background: #e9f0ec;
+    color: @verde;
+  }
+}
+
+.aviso-mensaje {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: @texto;
+}
+
 @keyframes girar {
   to {
     transform: rotate(360deg);

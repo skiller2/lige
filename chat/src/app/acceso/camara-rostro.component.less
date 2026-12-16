@@ -1,0 +1,260 @@
+@verde: #124734;
+@texto: #1f2c27;
+@texto-suave: #54656f;
+@acento: #7fe0ae;
+@correcto: #1f8a5b;
+@rojo: #c0392b;
+
+:host {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.camara {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+  background: #0c3325;
+  overflow: hidden;
+}
+
+// Espejadas solo en la vista: la foto se manda sin espejar
+video,
+.vista {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+video {
+  opacity: 0;
+  transition: opacity 0.3s ease-out;
+
+  .buscando & {
+    opacity: 1;
+  }
+}
+
+.vista {
+  filter: brightness(0.75);
+}
+
+.barrido {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, fade(@acento, 0%) 60%, fade(@acento, 50%) 99%, @acento 100%);
+  animation: barrer 1.6s ease-in-out infinite alternate;
+}
+
+.marco {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.velo {
+  fill: #0c3325;
+  fill-opacity: 0.84;
+}
+
+.pista,
+.avance {
+  fill: none;
+  stroke-width: 5;
+}
+
+.pista {
+  stroke: fade(#fff, 35%);
+}
+
+.avance {
+  stroke: @acento;
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.2s linear;
+
+  &.vacio {
+    opacity: 0;
+  }
+
+  .reintentar & {
+    stroke: @rojo;
+  }
+
+  .analizando & {
+    stroke-dasharray: 25 75;
+    animation: avanzar 1.2s linear infinite;
+  }
+}
+
+.sello {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: aparecer 0.25s ease-out;
+
+  circle {
+    fill: @correcto;
+
+    .reintentar & {
+      fill: @rojo;
+    }
+  }
+}
+
+.icono {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 52px;
+  color: #7fa394;
+}
+
+.cabecera {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 64px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #fff;
+
+  img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+}
+
+.volver {
+  position: absolute;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid fade(#fff, 60%);
+  }
+}
+
+// Alto fijo para que la cámara no cambie de tamaño cuando aparece el botón
+.panel {
+  position: relative;
+  flex: none;
+  min-height: calc(216px + env(safe-area-inset-bottom));
+  margin-top: -24px;
+  padding: 26px 24px 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  text-align: center;
+}
+
+.titulo {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: @texto;
+}
+
+.mensaje {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: @texto-suave;
+}
+
+.panel .reintentar {
+  width: 100%;
+  height: 52px;
+  margin-top: 18px;
+  border: none;
+  border-radius: 12px;
+  background: @verde;
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:active {
+    background: darken(@verde, 5%);
+  }
+
+  &:focus-visible {
+    outline: 3px solid fade(@verde, 45%);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes barrer {
+  from {
+    transform: translateY(-100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes avanzar {
+  from {
+    stroke-dashoffset: 0;
+  }
+
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barrido {
+    animation: none;
+    opacity: 0.4;
+  }
+}

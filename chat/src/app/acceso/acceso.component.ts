@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { NzIconModule } from 'ng-zorro-antd/icon';
 
 import { AccesoService } from './acceso.service';
+import { CamaraRostroComponent } from './camara-rostro.component';
 
 @Component({
   selector: 'chat-acceso',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NzIconModule],
+  imports: [CamaraRostroComponent, NzIconModule],
   templateUrl: './acceso.component.html',
   styleUrl: './acceso.component.less'
 })
