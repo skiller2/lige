@@ -23,6 +23,7 @@
     "@builderbot/provider-baileys": "^1.3.15",
     "@builderbot/provider-meta": "^1.3.15",
     "@builderbot/provider-telegram": "^1.3.15",
+    "@simplewebauthn/server": "^14.2.1",
     "crypto-js": "^4.2.0",
     "dotenv": "^16.4.1",
     "express": "^5.2.1",

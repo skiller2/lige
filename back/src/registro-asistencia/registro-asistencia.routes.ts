@@ -37,6 +37,11 @@ registroAsistenciaRouter.post("/verificar", /* [authMiddleware.verifyToken, auth
   registroAsistenciaController.verificar(req, res, next);
 });
 
+// Comparación de una foto con la del legajo, para el ingreso a la PWA de asociados (la llama mess)
+registroAsistenciaRouter.post("/comparar", /* [authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], */ (req, res, next) => {
+  registroAsistenciaController.comparar(req, res, next);
+});
+
 // ------------------------------------------------------------------------
 // Consulta de registros de asistencia: a diferencia del marcado, con login
 // ------------------------------------------------------------------------

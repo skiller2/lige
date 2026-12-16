@@ -725,6 +725,57 @@ export class RegistroAsistenciaController extends BaseController {
     }
   }
 
+  // Compara una foto solo con el vector de la persona indicada, para el ingreso a la PWA de asociados
+  // (lo llama mess). No graba nada.
+  async comparar(req: Request, res: Response, next: NextFunction) {
+    const PersonalId = Number(req.body?.PersonalId) || 0
+    const foto = String(req.body?.foto ?? '').replace(/^data:image\/\w+;base64,/, '')
+    // La conexión se abre dentro del try: si falla, el error va a next() y no queda sin atender
+    let queryRunner: QueryRunner | null = null
+
+    try {
+      queryRunner = await getConnection(this.getUsuario(res));
+      if (!PersonalId)
+        throw new ClientException('Falta la persona a comparar')
+      if (!foto)
+        throw new ClientException('Falta la foto a comparar')
+
+      const parametros = await queryRunner.query(
+        `SELECT ParametroGeneralCodigo, Parametros FROM ParametroGeneral WHERE ParametroGeneralCodigo IN (@0)`,
+        [PARAMETRO_ROSTRO])
+      const { umbralSimilitud } = this.leerParametro(parametros, PARAMETRO_ROSTRO, CAMPOS_ROSTRO)
+
+      const vectoresPersonal = await this.getVectoresPersonalActivo(queryRunner, new Date(), PersonalId)
+      // Sin vector no se analiza la foto: rostrosDetectados va en null
+      if (!vectoresPersonal.length) {
+        console.log('[registro-asistencia] Comparación facial: la persona no tiene vector', { PersonalId })
+        this.jsonRes({ tieneVector: false, rostrosDetectados: null, encontrado: false }, res)
+        return
+      }
+
+      const resultado = await reconocerRostro(Buffer.from(foto, 'base64'), vectoresPersonal, umbralSimilitud)
+
+      console.log('[registro-asistencia] Comparación facial', {
+        PersonalId,
+        rostrosDetectados: resultado.rostrosDetectados,
+        umbral: umbralSimilitud,
+        similitud: resultado.mejor?.similitud ?? null,
+        encontrado: resultado.encontrado,
+      })
+
+      this.jsonRes({
+        tieneVector: true,
+        rostrosDetectados: resultado.rostrosDetectados,
+        encontrado: resultado.encontrado,
+      }, res)
+
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner?.release()
+    }
+  }
+
   // Calcula el vector facial de la foto vigente del personal activo y lo graba en
   // DocumentoImagenFoto.VectorFacial y VectorFacialFecha. Solo las fotos con VectorFacial en NULL:
   // las que ya tienen vector se saltean. Queda registrado en EventoLog.

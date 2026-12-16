@@ -9,7 +9,6 @@
     "build": "ng build --configuration production"
   },
   "dependencies": {
-    "@ant-design/icons-angular": "^21.0.0",
     "@angular/cdk": "21.1.1",
     "@angular/common": "^21.2.1",
     "@angular/compiler": "^21.2.0",
@@ -18,6 +17,9 @@
     "@angular/platform-browser": "^21.2.1",
     "@angular/router": "^21.2.1",
     "@angular/service-worker": "^21.2.0",
+    "@ant-design/icons-angular": "^21.0.0",
+    "@mediapipe/tasks-vision": "^1.1.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "ng-zorro-antd": "^21.2.1",
     "rxjs": "~7.8.1",
     "tslib": "^2.6.3"

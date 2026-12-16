@@ -1,13 +1,17 @@
 import {
   ArrowLeftOutline,
   CalendarOutline,
+  CameraOutline,
   ClockCircleOutline,
   DollarOutline,
+  ExclamationOutline,
   FileTextOutline,
   FolderOpenOutline,
+  LockOutline,
   LoginOutline,
   LogoutOutline,
   MessageOutline,
+  MobileOutline,
   SendOutline
 } from '@ant-design/icons-angular/icons';
 
@@ -16,12 +20,16 @@ import {
 export const ICONOS = [
   ArrowLeftOutline,
   CalendarOutline,
+  CameraOutline,
   ClockCircleOutline,
   DollarOutline,
+  ExclamationOutline,
   FileTextOutline,
   FolderOpenOutline,
+  LockOutline,
   LoginOutline,
   LogoutOutline,
   MessageOutline,
+  MobileOutline,
   SendOutline
 ];

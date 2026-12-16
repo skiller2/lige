@@ -1,13 +1,27 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
+import { platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { firstValueFrom } from 'rxjs';
 
-export type PasoAcceso = 'inicio' | 'cuit' | 'codigo' | 'listo';
+export type PasoAcceso = 'inicio' | 'cuit' | 'codigo' | 'cara' | 'vincular' | 'autenticar' | 'aviso' | 'listo';
+
+// Detección del rostro en pantalla: parámetro general ROSTR, el mismo de registro-asistencia
+export interface DeteccionRostro {
+  intervaloDeteccionMs: number;
+  tiempoEstableMs: number;
+  tamanioMinimoRostro: number;
+  desvioMaximoCentro: number;
+  confianzaMinimaDeteccion: number;
+  ladoFoto: number;
+}
 
 // CUIT del último ingreso en este dispositivo: al abrir la app se vuelve a identificar sin pedirlo
 const CLAVE_CUIT = 'asistente-cuit';
 
-// Ingreso a la PWA: CUIT y, si hace falta, código enviado por WhatsApp (mess /api/asistente-auth)
+const MENSAJE_SIN_BLOQUEO = 'Para usar el asistente, tu teléfono tiene que tener un bloqueo de pantalla: cara, huella, PIN o patrón. Activalo en los ajustes del teléfono y volvé a intentar.';
+
+// Ingreso a la PWA (mess /api/asistente-auth): CUIT, código enviado por WhatsApp si hace falta, y
+// confirmación con el teléfono vinculado. Para vincularlo se verifica antes la cara.
 @Injectable({ providedIn: 'root' })
 export class AccesoService {
   private readonly http = inject(HttpClient);
@@ -35,8 +49,20 @@ export class AccesoService {
   private readonly _error = signal('');
   readonly error = this._error.asReadonly();
 
+  // Mensaje de la pantalla 'aviso': no se pudo verificar la identidad y no se puede seguir
+  private readonly _mensajeAviso = signal('');
+  readonly mensajeAviso = this._mensajeAviso.asReadonly();
+
+  // Solo tiene valor cuando la cara no coincidió
+  private readonly _intentosRestantes = signal<number | null>(null);
+  readonly intentosRestantes = this._intentosRestantes.asReadonly();
+
+  // Llega al validar el código, antes de pasar a la pantalla de la cara
+  private readonly _deteccion = signal<DeteccionRostro | null>(null);
+  readonly deteccion = this._deteccion.asReadonly();
+
   constructor() {
-    // mess decide con PWAWA si entra directo o si hay que pedir un código nuevo
+    // mess decide con PWAWA si alcanza con el teléfono vinculado o si hay que pedir un código nuevo
     if (this.cuitGuardado) this.identificar(this.cuitGuardado);
   }
 
@@ -47,12 +73,10 @@ export class AccesoService {
       const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/identificar', { cuit }));
       const data = res?.data;
       this._cuit.set(cuit);
-      // Viene vacío cuando se pide código: el nombre llega recién al validarlo
-      this._nombre.set(data?.nombre ?? '');
       this._telefonoOculto.set(data?.telefonoOculto ?? '');
       this._codigoEnviado.set(!!data?.codigoEnviado);
-      if (data?.requiereCodigo) this._paso.set('codigo');
-      else this.ingresar();
+      if (data?.paso === 'autenticar') await this.pedirAutenticacion();
+      else this._paso.set('codigo');
     } catch (err) {
       this._paso.set('cuit');
       this._error.set(this.mensajeError(err));
@@ -66,10 +90,94 @@ export class AccesoService {
     this._error.set('');
     try {
       const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/validar', { cuit: this._cuit(), codigo }));
-      this._nombre.set(res?.data?.nombre ?? this._nombre());
-      this.ingresar();
+      const data = res?.data;
+      this._intentosRestantes.set(null);
+      if (data?.paso === 'aviso') this.avisar(data.mensaje);
+      else if (data?.paso === 'autenticar') await this.pedirAutenticacion();
+      // Sin bloqueo de pantalla no se va a poder vincular: se avisa antes de pedir la cara
+      else if (!(await platformAuthenticatorIsAvailable())) this.avisar(MENSAJE_SIN_BLOQUEO);
+      else {
+        this._deteccion.set(data.deteccion);
+        this._paso.set('cara');
+      }
     } catch (err) {
       this._error.set(this.mensajeError(err));
+    } finally {
+      this._cargando.set(false);
+    }
+  }
+
+  // Devuelve si la cara coincidió; en ese caso la pantalla llama a pedirVinculacion() al terminar su animación
+  async verificarRostro(foto: string): Promise<boolean> {
+    this._cargando.set(true);
+    this._error.set('');
+    this._intentosRestantes.set(null);
+    try {
+      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/rostro', { foto }));
+      const data = res?.data;
+      if (data?.paso === 'vincular') {
+        return true;
+      } else if (data?.paso === 'aviso') {
+        this.avisar(data.mensaje);
+      } else {
+        // 'cuit': la verificación venció y hay que empezar de nuevo
+        if (data?.paso === 'cuit') this._paso.set('cuit');
+        this._error.set(data?.mensaje ?? '');
+        this._intentosRestantes.set(data?.intentosRestantes ?? null);
+      }
+    } catch (err) {
+      this._error.set(this.mensajeError(err));
+    } finally {
+      this._cargando.set(false);
+    }
+    return false;
+  }
+
+  pedirVinculacion(): void {
+    this._paso.set('vincular');
+  }
+
+  // Crea la credencial en el teléfono con su bloqueo de pantalla
+  async vincular(): Promise<void> {
+    this._cargando.set(true);
+    this._error.set('');
+    try {
+      const pedido: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/vincular/opciones', {}));
+      if (!pedido?.data?.opciones) {
+        this.terminar(pedido?.data);
+        return;
+      }
+      const respuesta = await startRegistration({ optionsJSON: pedido.data.opciones });
+      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/vincular', { respuesta }));
+      this.terminar(res?.data);
+    } catch (err) {
+      this._error.set(this.mensajeVerificacion(err));
+    } finally {
+      this._cargando.set(false);
+    }
+  }
+
+  // Confirma con el teléfono vinculado. En el intento automático no se informa la cancelación: algunos
+  // navegadores exigen un toque, y queda el botón para hacerlo
+  async autenticar(automatico = false): Promise<void> {
+    this._cargando.set(true);
+    this._error.set('');
+    try {
+      const pedido: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/autenticar/opciones', {}));
+      if (!pedido?.data?.opciones) {
+        this.terminar(pedido?.data);
+        return;
+      }
+      const respuesta = await startAuthentication({ optionsJSON: pedido.data.opciones });
+      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/autenticar', { respuesta }));
+      this.terminar(res?.data);
+    } catch (err: any) {
+      if (automatico && !(err instanceof HttpErrorResponse)) return;
+      // El CUIT se guarda al ingresar: si no está, puede que el vinculado sea otro teléfono
+      const otroTelefono = !(err instanceof HttpErrorResponse) && !localStorage.getItem(CLAVE_CUIT)
+        ? ' Si ya tenés otro teléfono vinculado, comunicate con soporte.'
+        : '';
+      this._error.set(this.mensajeVerificacion(err) + otroTelefono);
     } finally {
       this._cargando.set(false);
     }
@@ -81,15 +189,54 @@ export class AccesoService {
     this._paso.set('cuit');
   }
 
-  // Olvida a la persona en este dispositivo; al recargar se descarta también la conversación
-  salir(): void {
+  // mess desvincula el teléfono (el próximo ingreso pide código y cara) y se olvida a la persona en este
+  // dispositivo; al recargar se descarta también la conversación. Si mess no responde, no sale.
+  async salir(): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post('/mess/api/asistente-auth/salir', {}));
+    } catch (err) {
+      alert(`No se pudo salir. ${this.mensajeError(err)}`);
+      return;
+    }
     localStorage.removeItem(CLAVE_CUIT);
     location.reload();
+  }
+
+  // Al llegar a la pantalla se intenta una vez sola; después queda el botón
+  private async pedirAutenticacion(): Promise<void> {
+    this._paso.set('autenticar');
+    await this.autenticar(true);
+  }
+
+  // Respuesta de mess al vincular o autenticar
+  private terminar(data: any): void {
+    if (data?.paso === 'listo') {
+      this._nombre.set(data.nombre ?? '');
+      this.ingresar();
+    } else if (data?.paso === 'aviso') {
+      this.avisar(data.mensaje);
+    } else {
+      // 'cuit': la verificación venció y hay que empezar de nuevo
+      this._paso.set('cuit');
+      this._error.set(data?.mensaje ?? '');
+    }
   }
 
   private ingresar(): void {
     localStorage.setItem(CLAVE_CUIT, this._cuit());
     this._paso.set('listo');
+  }
+
+  private avisar(mensaje: string): void {
+    this._mensajeAviso.set(mensaje);
+    this._paso.set('aviso');
+  }
+
+  // Error de mess, o del teléfono al confirmar (cancelado, sin respuesta, etc.): el detalle va a la consola
+  private mensajeVerificacion(err: any): string {
+    if (err instanceof HttpErrorResponse) return this.mensajeError(err);
+    console.error('[acceso] No se completó la verificación con el teléfono', err);
+    return 'No se completó la verificación. Probá de nuevo.';
   }
 
   // mess devuelve el mensaje en msg, como texto o como lista de textos

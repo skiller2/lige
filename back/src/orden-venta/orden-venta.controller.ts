@@ -880,6 +880,12 @@ export class OrdenVentaController extends BaseController {
           `SELECT ISNULL(MAX(NroOrdenVenta),0) + 1 AS NroOrdenVenta FROM OrdenVenta WITH (UPDLOCK, HOLDLOCK)`);
         NroOrdenVenta = Number(proximo[0].NroOrdenVenta);
 
+        const generaOrdenVenta = await queryRunner.query(
+          `SELECT GeneraOrdenVenta c FROM ClienteElementoDependiente c WHERE c.ClienteId=@0 AND c.ClienteElementoDependienteId=@1`, [ClienteId, ClienteElementoDependienteId]);
+        
+        if (generaOrdenVenta.length && generaOrdenVenta[0].GeneraOrdenVenta != 1)
+          throw new ClientException(`El objetivo ${ClienteId}/${ClienteElementoDependienteId} no permite generar órdenes de venta`);
+
         await queryRunner.query(`
             INSERT INTO OrdenVenta (
               NroOrdenVenta, ClienteId, ClienteElementoDependienteId, PeriodoMes, PeriodoAnio,
