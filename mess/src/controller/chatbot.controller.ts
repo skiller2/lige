@@ -478,14 +478,10 @@ export class ChatBotController extends BaseController {
 
             switch (tool.function.name) {
               case 'genTelCode':
-                const linkVigenciaHs: number = (process.env.LINK_VIGENCIA) ? Number(process.env.LINK_VIGENCIA) : 3
-                const ret = await personalController.genTelCode(chatId)
-                output = { url: `${process.env.URL_LINK}/#/init/ident;encTelNro=${encodeURIComponent(ret.encTelNro)}`, encTelNro: ret.encTelNro, linkVigenciaHs }
+                output = await personalController.genTelCode(chatId)
                 break;
               case 'getPersonaState': {
-                // El modelo no ve el código esperado, solo si hay uno pendiente
-                const { codigo, ...estado } = await personalController.getPersonaState(chatId)
-                output = { ...estado, codigoPendiente: !!codigo }
+                output = await personalController.getPersonaState(chatId)
                 break;
               }
               case 'delTelefonoPersona':
@@ -548,13 +544,8 @@ export class ChatBotController extends BaseController {
               }
               case 'getAdelantoLimits': {
                 // El período es siempre el actual
-                const { maxImporte, minImporte, fechaLimite, maxCantAdelantos } = PersonalController.getAdelantoLimits(now)
-                output = {
-                  periodo: `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`,
-                  plazoVigente: now <= fechaLimite,
-                  fechaLimite: fechaLimite.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
-                  minImporte, maxImporte, maxCantAdelantos
-                }
+                output = PersonalController.getAdelantoLimits(now)
+                //Ojo antes se mandaba la fecha en formato local  fechaLimite: fechaLimite.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
                 break;
               }
               case 'getPersonalAdelanto': {
