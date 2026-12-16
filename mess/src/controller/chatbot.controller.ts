@@ -544,7 +544,6 @@ export class ChatBotController extends BaseController {
                   break;
                 }
                 output = await this.getURLDocumentoNew(docs[0].DocumentoId, queryRunner)
-                await this.addToDocLog(docs[0].DocumentoId, chatId, personalId)
                 break;
               }
               case 'getAdelantoLimits': {
@@ -589,17 +588,9 @@ export class ChatBotController extends BaseController {
                   [args.DocumentoId, personalId]
                 )
                 if (!docPropio.length) {
-                  output = { Error: 'DOCUMENTO_NO_AUTORIZADO', mensaje: 'El documento solicitado no corresponde a la persona.' }
-                  break;
+                  throw new ClientException('DOCUMENTO_NO_AUTORIZADO', 'El documento solicitado no corresponde a la persona.')
                 }
-                try {
                   output = await this.getURLDocumentoNew(args.DocumentoId, queryRunner)
-                  // Registra la entrega igual que flowDescargaDocs
-                  await this.addToDocLog(args.DocumentoId, chatId, personalId)
-                } catch (e) {
-                  console.error(`[IA][${chatId}] getURLDocumentoNew falló DocumentoId=${args.DocumentoId}: ${e?.message}`, e?.extended ?? e?.cause ?? '')
-                  output = { Error: 'ARCHIVO_NO_DISPONIBLE', mensaje: 'El archivo no se encuentra disponible.' }
-                }
                 break;
               case 'getBackupNovedad':
                 output = await novedadController.getBackupNovedad(personalId)
@@ -725,9 +716,10 @@ export class ChatBotController extends BaseController {
 
             const outputJson = JSON.stringify(output)
 
-            if ((output as any)?.url) {
-              botServer.iaHistorial[chatId].msgs.push({id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: "Archivo enviado exitosamente al usuario", tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true});
-              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.ASSISTANT, content: (output as any).url, url: (output as any).url, agent: botServer.iaHistorial[chatId].agent });
+            if ((output as any)?.documentoUrl) {
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: "Archivo enviado exitosamente al usuario", tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true });
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.ASSISTANT, content: (output as any).documentoUrl, documentoUrl: (output as any).documentoUrl, agent: botServer.iaHistorial[chatId].agent });
+              await this.addToDocLog((output as any).DocumentoId, chatId, personalId)
             } else {
               botServer.iaHistorial[chatId].msgs.push({
                 id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true
@@ -757,8 +749,7 @@ export class ChatBotController extends BaseController {
       //const mensaje = 'Ups, hubo un error procesando.  Reintente en unos minutos'
       botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.SYSTEM, content: mensaje, agent: botServer.iaHistorial[chatId].agent, debug: true });
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
-      throw new ClientException(mensaje, nuevos)
-
+      throw new ClientException(mensaje, nuevos)     
     } finally {
       await queryRunner.release()
     }

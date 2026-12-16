@@ -347,8 +347,8 @@ export class BotServer {
         if (m.tool_calls?.length || !m.content) continue;
         try {
           // Si es un documento, se manda el archivo
-          if (m.url)
-            await this.adapterProvider.sendMessage(chatId, '', { media: m.url})
+          if (m.documentoUrl)
+            await this.adapterProvider.sendMessage(chatId, '', { media: m.documentoUrl})
           else
             await this.adapterProvider.sendMessage(chatId, m.content, {})
           m.sendIt = true;
