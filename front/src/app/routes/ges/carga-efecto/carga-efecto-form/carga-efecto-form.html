@@ -67,15 +67,15 @@
   }
   </fieldset>
 
-  <!-- @if (!formEfecto().disabled()) {
+  @if (!formEfecto().disabled()) {
   <nz-form-item>
     <nz-form-control style="display: flex; justify-content: center; align-items: center;">
       <button nzType="primary" nz-button type="submit" [nzLoading]="isLoading()" 
-        [disabled]="formEfecto().submitting() || formEfecto().dirty()==false || formEfecto().valid()==false">
+        [disabled]="formEfecto().submitting() || formEfecto().dirty()==false || formEfecto().valid()==false || !ObjetivoId()">
         {{ 'app.btn.save' | i18n }}
       </button>
     </nz-form-control>
   </nz-form-item>
-  } -->
+  }
   <br>
 </form>

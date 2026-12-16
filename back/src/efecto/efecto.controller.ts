@@ -1004,34 +1004,7 @@ const listaColumnasProveedores: any[] = [
   },
 ]
 
-const efectoColumns: any[] = [
-  {
-    id: "id",
-    name: "id",
-    field: "id",
-    fieldName: "stk.id",
-    type: "number",
-    sortable: false,
-    hidden: true,
-    searchHidden: true
-  },
-  {
-    id: "EfectoDescripcion",
-    name: "Efecto",
-    field: "EfectoDescripcion",
-    fieldName: "stk.EfectoDescripcion",
-    type: "string",
-    sortable: true,
-    searchHidden: false,
-    hidden: false,
-  },
-]
-
 export class EfectoController extends BaseController {
-
-  async getGridCols(req, res) {
-    this.jsonRes(efectoColumns, res);
-  }
 
   async searchEfecto(req: any, res: Response, next: NextFunction) {
     const { table, fieldName, value, soloConStock, soloConIndividual, soloConEfecto } = req.body;
@@ -2759,25 +2732,6 @@ export class EfectoController extends BaseController {
 
     if (errores.length)
       throw new ClientException(errores);
-  }
-
-  async getListEfectoByObjetivo(req: any, res: Response, next: NextFunction) {
-    const ObjetivoId = req.body.ObjetivoId;
-    const queryRunner = await getConnection(res.locals.userName);
-    try {
-      const list = await queryRunner.query(`
-        SELECT ROW_NUMBER() OVER (ORDER BY stk.EfectoDescripcion) as id,
-          stk.EfectoDescripcion
-        FROM StockReal stk
-        WHERE ObjetivoId = @0 AND stk.StockStock > 0
-        GROUP BY stk.EfectoDescripcion
-      `, [ObjetivoId]);
-      this.jsonRes(list, res);
-    } catch (error) {
-      return next(error)
-    } finally {
-      await queryRunner.release()
-    }
   }
 
 }

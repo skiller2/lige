@@ -68,6 +68,7 @@ import { parametroGeneralRouter } from "../parametro-general/parametro-general.r
 import { registroAsistenciaRouter } from "../registro-asistencia/registro-asistencia.routes.ts";
 import { tipoAsociadoRouter } from "../tipo-asociado/tipo-asociado.routes.ts";
 import { categoriaPersonalRouter } from "../categoria-personal/categoria-personal.routes.ts";
+import { cargaEfectoRouter } from "../carga-efecto/carga-efecto.router.ts";
 
 export function makeRoutes(server: WebServer) {
   server.setRoute("/api/info", infoRouter);
@@ -139,4 +140,5 @@ export function makeRoutes(server: WebServer) {
   server.setRoute("/api/registro-asistencia", registroAsistenciaRouter);
   server.setRoute("/api/tipo-asociado", tipoAsociadoRouter);
   server.setRoute("/api/categoria-personal", categoriaPersonalRouter);
+  server.setRoute("/api/carga-efecto", cargaEfectoRouter);
 }

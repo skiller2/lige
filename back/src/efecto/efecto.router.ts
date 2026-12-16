@@ -4,10 +4,6 @@ import { efectoController } from "../controller/controller.module.ts";
 
 export const efectoRouter = Router();
 
-efectoRouter.get("/cols", [authMiddleware.verifyToken,], (req, res, next) => {
-  efectoController.getGridCols(req, res);
-});
-
 efectoRouter.get("/personal/:id", [authMiddleware.verifyToken,], (req, res, next) => {
   efectoController.getEfectoByPersonalId(req, res, next);
 });
@@ -108,6 +104,4 @@ efectoRouter.post("/formulario/eliminar", [authMiddleware.verifyToken, authMiddl
   efectoController.eliminarEfectoForm(req, res, next);
 });
 
-efectoRouter.post("/list", [authMiddleware.verifyToken,], (req, res, next) => {
-  efectoController.getListEfectoByObjetivo(req, res, next);
-});
+
