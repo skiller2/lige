@@ -303,10 +303,11 @@ export class AsistenciaController extends BaseController {
       await queryRunner.startTransaction()
 
       const objetivo = await queryRunner.query(
-        `SELECT val.TotalHoraA, val.TotalHoraB, val.ImporteHoraA, val.ImporteHoraB, obj.ClienteElementoDependienteId, obj.ClienteId, val.ClienteId as ClienteIdImporteVenta
-       FROM Objetivo obj 
-       LEFT JOIN ObjetivoImporteVenta val ON obj.ClienteElementoDependienteId = val.ClienteElementoDependienteId AND obj.ClienteId = val.ClienteId AND val.Anio = @1 AND val.Mes = @2
-       WHERE obj.ObjetivoId = @0
+        `SELECT val.TotalHoraA, val.TotalHoraB, val.ImporteHoraA, clidep.GeneraOrdenVenta, val.ImporteHoraB, clidep.ClienteElementoDependienteId, clidep.ClienteId, val.ClienteId as ClienteIdImporteVenta
+          FROM ClienteElementoDependiente clidep
+          JOIN Objetivo obj ON clidep.ClienteId = obj.ClienteId AND clidep.ClienteElementoDependienteId =  obj.ClienteElementoDependienteId
+          LEFT JOIN ObjetivoImporteVenta val ON obj.ClienteElementoDependienteId = val.ClienteElementoDependienteId AND obj.ClienteId = val.ClienteId AND val.Anio = @1 AND val.Mes = @2
+          WHERE obj.ObjetivoId = @0
        `, [ObjetivoId, anio, mes])
 
       if (objetivo.length == 0)
@@ -314,6 +315,10 @@ export class AsistenciaController extends BaseController {
 
       const ClienteElementoDependienteId = objetivo[0].ClienteElementoDependienteId
       const ClienteId = objetivo[0].ClienteId
+      const GeneraOrdenVenta = objetivo[0].GeneraOrdenVenta
+
+      if (!GeneraOrdenVenta)
+        throw new ClientException(`El objetivo ${ClienteId}/${ClienteElementoDependienteId} no permite generar órdenes de venta`);
 
       Observaciones = await this.setOrdenVentaHorasQuery(anio, mes, ClienteId, ClienteElementoDependienteId, TotalHoraA, TotalHoraB, Observaciones, queryRunner, usuario, ip, ahora)
 

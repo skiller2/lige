@@ -149,7 +149,12 @@ export class CustodiaFormComponent {
     private limpiarErroresPorEstado = effect(() => {
         this.formCustodia.EstadoCodigo().value()
         untracked(() => {
-            const camposSegunEstado = [this.formCustodia.FechaFin, this.formCustodia.direccionDestino]
+            const camposSegunEstado: any[] = [this.formCustodia.FechaFin, this.formCustodia.direccionOrigen, this.formCustodia.direccionDestino]
+            for (const persona of this.formCustodia.personal)
+                camposSegunEstado.push(persona.PersonalId, persona.HorasTrabajadas)
+            for (const vehiculo of this.formCustodia.vehiculos)
+                camposSegunEstado.push(vehiculo.Patente, vehiculo.PersonalId, vehiculo.ImporteVehiculo)
+
             for (const campo of camposSegunEstado)
                 (campo() as any).submitState.submissionErrors.set([])
         })
@@ -338,7 +343,11 @@ export class CustodiaFormComponent {
                 await this.load(codigo)
                 this.custodiaGuardada.emit(codigo)
             } catch (e: any) {
-                return this.apiService.formBackendErrors(form, e.error?.data?.fieldErrors)
+                let fieldErrors = e.error?.data?.fieldErrors
+                // Facturada: los campos deshabilitados no muestran errores, se marcan en el Estado
+                if (this.soloEstado())
+                    fieldErrors = fieldErrors?.map((error: any) => ({ ...error, fieldTree: 'EstadoCodigo' }))
+                return this.apiService.formBackendErrors(form, fieldErrors)
             }
             return undefined
         })

@@ -353,6 +353,9 @@ export class BotServer {
           m.sendIt = true;
         } catch (error) {
           console.error(`[IA][${chatId}] Error enviando mensaje pendiente:`, error?.message);
+          // No se reintenta: se marca y se avisa a la persona, para no repetir el error cada 5 segundos
+          m.sendIt = 'ERROR'
+          await this.adapterProvider.sendMessage(chatId, 'Hubo un error, reintentá más tarde.', {}).catch(e => console.error(`[IA][${chatId}] No se pudo avisar el error: ${e?.message}`))
         } finally {
         }
       }
@@ -429,8 +432,7 @@ export class BotServer {
               data = { location: { latitude, longitude, ctx } }
               message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
-            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, ChatRole.USER)
-            chatBotController.setChatOrigin(ctx.from, ChatOrigin.MENSAJERIA)
+            const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, ChatOrigin.MENSAJERIA)
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)
             //for (const m of nuevos.filter(m => m.role === ChatRole.ASSISTANT && m.debug == false)) {

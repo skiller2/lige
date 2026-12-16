@@ -1039,7 +1039,7 @@ export class CustodiaController extends BaseController {
                 errores.push(`${sitrev[0].ApellidoNombre} no se encuentra registro en el Bot`)
             } else {
 
-                errores.push(`${sitrev[0].ApellidoNombre} el recibo del mes ${perUltRecibo[0].mes}/${perUltRecibo[0].anio} no ha sido visto por la persona`)
+                errores.push(`${sitrev[0].ApellidoNombre} el recibo del mes ${perAntUltimo.month}/${perAntUltimo.year} no ha sido visto por la persona`)
 
                 // const sendit = await AccesoBotController.enqueBotMsg(PersonalId, `Recuerde descargar el recibo ${perUltRecibo[0].mes}/${perUltRecibo[0].anio}, se encuentra disponible`, `RECIBO${bot[0].doc_id}`, usuario, ip)
                 // if (sendit) errores.push(`${sitrev[0].ApellidoNombre} Se envió notificación recordando que descargue el recibo`)
@@ -1132,9 +1132,12 @@ export class CustodiaController extends BaseController {
                     continue
                 }
 
-                const erroresPersona = await this.validPersona(obj.PersonalId, new Date(objetivoCustodia.FechaInicio), queryRunner, usuario, ip);
-                for (const mensaje of erroresPersona)
-                    errorCampo(`personal[${index}].PersonalId`, mensaje)
+                // Cancelado (2): no se valida a la persona (situación de revista, categoría ni recibo visto)
+                if (objetivoCustodia.EstadoCodigo != 2) {
+                    const erroresPersona = await this.validPersona(obj.PersonalId, new Date(objetivoCustodia.FechaInicio), queryRunner, usuario, ip);
+                    for (const mensaje of erroresPersona)
+                        errorCampo(`personal[${index}].PersonalId`, mensaje)
+                }
 
                 await this.addRegistroPersonalCustodiaQuery(queryRunner, newCustodiaCodigo, obj, usuario, ip)
             }
@@ -1360,9 +1363,12 @@ export class CustodiaController extends BaseController {
                     continue
                 }
 
-                const erroresPersona = await this.validPersona(obj.PersonalId, new Date(objetivoCustodia.FechaInicio), queryRunner, usuario, ip);
-                for (const mensaje of erroresPersona)
-                    errorCampo(`personal[${index}].PersonalId`, mensaje)
+                // Cancelado (2): no se valida a la persona (situación de revista, categoría ni recibo visto)
+                if (objetivoCustodia.EstadoCodigo != 2) {
+                    const erroresPersona = await this.validPersona(obj.PersonalId, new Date(objetivoCustodia.FechaInicio), queryRunner, usuario, ip);
+                    for (const mensaje of erroresPersona)
+                        errorCampo(`personal[${index}].PersonalId`, mensaje)
+                }
 
                 await this.addRegistroPersonalCustodiaQuery(queryRunner, CustodiaCodigo, obj, usuario, ip)
             }
