@@ -9,6 +9,12 @@ const ESPERA_CONVERSACION_MS = 15000;
 // La IA puede demorar: pasado este tiempo se avisa y se puede reintentar
 const ESPERA_RESPUESTA_MS = 120000;
 
+const URL_MENSAJE = '/mess/api/asistente-auth/mensaje';
+const URL_OPERACION = '/mess/api/asistente-auth/operacion';
+
+// Agrupa las operaciones que no van en la principal
+const GESTIONES: AccionRapida = { id: 'mis-gestiones', etiqueta: 'Mis gestiones', icono: 'folder-open', color: '#722ed1' };
+
 // Sin la puntuación que queda pegada al final
 const ENLACES = /(https?:\/\/[^\s<>()[\]]*[^\s<>()[\].,;:!?*])/g;
 
@@ -30,24 +36,9 @@ export class ChatService {
   private readonly _cargando = signal(true);
   readonly cargando = this._cargando.asReadonly();
 
-  // Fijas hasta que se definan las acciones rápidas: cada una manda su texto como un mensaje común
-  readonly accionesRapidas: readonly AccionRapida[] = [
-    { id: 'recibo', etiqueta: 'Último recibo', icono: 'file-text', color: '#1677ff', mensaje: 'Quiero descargar mi último recibo' },
-    { id: 'ingreso', etiqueta: 'Ingreso a trabajar', icono: 'login', color: '#52c41a', mensaje: 'Ingreso a trabajar' },
-    { id: 'salida', etiqueta: 'Me retiro', icono: 'logout', color: '#fa541c', mensaje: 'Me retiro' },
-    {
-      id: 'gestiones',
-      etiqueta: 'Mis gestiones',
-      icono: 'folder-open',
-      color: '#722ed1',
-      acciones: [
-        { id: 'horarios', etiqueta: 'Consultar horarios', icono: 'clock-circle', color: '#13c2c2', mensaje: 'Quiero consultar mis horarios' },
-        { id: 'liquidaciones', etiqueta: 'Consultar liquidaciones', icono: 'dollar', color: '#faad14', mensaje: 'Quiero consultar mis liquidaciones' },
-        { id: 'vacaciones', etiqueta: 'Solicitar vacaciones', icono: 'calendar', color: '#eb2f96', mensaje: 'Quiero solicitar vacaciones' },
-        { id: 'administracion', etiqueta: 'Contactar administración', icono: 'message', color: '#2f54eb', mensaje: 'Quiero contactar a administración' }
-      ]
-    }
-  ];
+  // Botones de operaciones frecuentes: los de la principal y "Mis gestiones" con el resto
+  private readonly _accionesRapidas = signal<AccionRapida[]>([]);
+  readonly accionesRapidas = this._accionesRapidas.asReadonly();
 
   // Al entrar a la conversación: trae de mess la que estaba en curso. Si la persona es la misma, conserva
   // el mensaje que no se envió porque venció la sesión (los demás con error ya pueden estar en mess)
@@ -58,6 +49,7 @@ export class ChatService {
     this._escribiendo.set(false);
     this._cargando.set(true);
     this._mensajes.set(sinEnviar);
+    this.cargarOperaciones();
 
     try {
       const res: any = await firstValueFrom(this.http.get('/mess/api/asistente-auth/conversacion').pipe(timeout(ESPERA_CONVERSACION_MS)));
@@ -94,6 +86,21 @@ export class ChatService {
     }
   }
 
+  // Los botones vienen de mess, ya ordenados. Si no llegan, se puede seguir escribiendo
+  private async cargarOperaciones(): Promise<void> {
+    try {
+      const res: any = await firstValueFrom(this.http.get('/mess/api/asistente-auth/operaciones').pipe(timeout(ESPERA_CONVERSACION_MS)));
+      const operaciones: any[] = res?.data?.operaciones ?? [];
+      const accion = (op: any): AccionRapida => ({ id: op.id, etiqueta: op.texto, icono: op.icono, color: op.color ?? undefined, mensaje: op.mensaje ?? undefined });
+      const principales = operaciones.filter(op => op.grupo === 'principal').map(accion);
+      const gestiones = operaciones.filter(op => op.grupo === 'gestiones').map(accion);
+      this._accionesRapidas.set(gestiones.length ? [...principales, { ...GESTIONES, acciones: gestiones }] : principales);
+    } catch (err) {
+      console.error('[chat] No se pudieron cargar las operaciones', err);
+      this._accionesRapidas.set([]);
+    }
+  }
+
   private agregarAlPrincipio(mensajes: any[]): void {
     this._mensajes.update(lista => [...mensajes.map(m => this.mensajeDeMess(m)), ...lista]);
   }
@@ -104,14 +111,26 @@ export class ChatService {
 
   async enviar(texto: string): Promise<void> {
     const contenido = texto.trim();
-    if (!contenido || this._escribiendo() || this._cargando()) return;
+    if (!contenido) return;
+    await this.pedir(contenido, URL_MENSAJE, { mensaje: contenido });
+  }
 
-    const mensaje: ChatMensaje = { ...this.nuevoMensaje('user', contenido), estado: 'enviando' };
+  // Botón de operación frecuente: con mensaje lo responde la IA; si no, mess lo resuelve directo
+  async ejecutar(accion: AccionRapida): Promise<void> {
+    if (accion.mensaje) return this.enviar(accion.mensaje);
+    await this.pedir(accion.etiqueta, URL_OPERACION, { id: accion.id }, accion.id);
+  }
+
+  // Muestra lo que pidió la persona y agrega las respuestas de mess
+  private async pedir(contenido: string, url: string, cuerpo: object, operacion?: string): Promise<void> {
+    if (this._escribiendo() || this._cargando()) return;
+
+    const mensaje: ChatMensaje = { ...this.nuevoMensaje('user', contenido), estado: 'enviando', operacion };
     this._mensajes.update(lista => [...lista, mensaje]);
     this._escribiendo.set(true);
 
     try {
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/mensaje', { mensaje: contenido }).pipe(timeout(ESPERA_RESPUESTA_MS)));
+      const res: any = await firstValueFrom(this.http.post(url, cuerpo).pipe(timeout(ESPERA_RESPUESTA_MS)));
       // Venció la sesión: se vuelve a confirmar con el teléfono y el mensaje queda para reintentar
       if (!res?.data?.activa) {
         this.marcar(mensaje.id, 'error', 'No se envió porque tu sesión había vencido.', true);
@@ -130,7 +149,8 @@ export class ChatService {
   reintentar(mensaje: ChatMensaje): void {
     if (this._escribiendo() || this._cargando()) return;
     this._mensajes.update(lista => lista.filter(m => m.id !== mensaje.id));
-    this.enviar(mensaje.content);
+    if (mensaje.operacion) this.pedir(mensaje.content, URL_OPERACION, { id: mensaje.operacion }, mensaje.operacion);
+    else this.enviar(mensaje.content);
   }
 
   elegirOpcion(op: ChatOpcion): void {

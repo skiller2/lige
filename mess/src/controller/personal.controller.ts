@@ -120,8 +120,9 @@ export class PersonalController extends BaseController {
   async getDocsPendDescarga(PersonalId: number) {
     const usuario = BaseController.getUser(null)
     const queryRunner = await dbServer.connection(usuario);
+    try {
     const result = await queryRunner.query(
-      `SELECT doc.personalid PersonalId, 
+      `SELECT doc.personalid PersonalId,
         doc.DocumentoId, doc.Documentofecha, doc.DocumentoTipoCodigo, tip.DocumentoTipoDetalle, tip.DocumentoTipoDescripcionDenominadorDocumento, doc.DocumentoDenominadorDocumento, pr.anio, pr.mes, doc.DocumentoNombreArchivo,
         MAX(dl.FechaDescarga) fecha_descarga, IIF(dl.DocumentoId IS NOT NULL,1,0) AS visto
         FROM Documento doc
@@ -134,6 +135,9 @@ export class PersonalController extends BaseController {
       [PersonalId]
     )
     return result
+    } finally {
+      await queryRunner.release()
+    }
   }
 
   async removeCode(telefono: string) {
@@ -505,7 +509,11 @@ export class PersonalController extends BaseController {
   static async getTelefono(personalId: number) {
     const usuario = BaseController.getUser(null)
     const queryRunner = await dbServer.connection(usuario);
-    return await queryRunner.query(`SELECT tel.Telefono FROM BotRegTelefonoPersonal tel WHERE tel.PersonalId IN (@0)`, [personalId])
+    try {
+      return await queryRunner.query(`SELECT tel.Telefono FROM BotRegTelefonoPersonal tel WHERE tel.PersonalId IN (@0)`, [personalId])
+    } finally {
+      await queryRunner.release()
+    }
   }
 
   async getInfoEmpresa() {

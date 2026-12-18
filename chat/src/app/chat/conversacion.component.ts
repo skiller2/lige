@@ -23,7 +23,7 @@ export class ConversacionComponent {
   readonly puedeEnviar = computed(() => this.texto().trim().length > 0 && !this.ocupado());
 
   readonly submenu = signal<AccionRapida | null>(null);
-  readonly accionesVisibles = computed(() => this.submenu()?.acciones ?? this.chat.accionesRapidas);
+  readonly accionesVisibles = computed(() => this.submenu()?.acciones ?? this.chat.accionesRapidas());
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
 
   constructor() {
@@ -45,7 +45,7 @@ export class ConversacionComponent {
       return;
     }
     this.submenu.set(null);
-    this.chat.enviar(accion.mensaje ?? accion.etiqueta);
+    this.chat.ejecutar(accion);
   }
 
   alEnviar(evento: Event): void {

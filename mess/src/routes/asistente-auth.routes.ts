@@ -17,6 +17,14 @@ asistenteAuthRouter.post(`${base}/mensaje`, [], (req, res, next) => {
   asistenteAuthController.enviarMensaje(req, res, next);
 });
 
+asistenteAuthRouter.get(`${base}/operaciones`, [], (req, res, next) => {
+  asistenteAuthController.getOperaciones(req, res, next);
+});
+
+asistenteAuthRouter.post(`${base}/operacion`, [], (req, res, next) => {
+  asistenteAuthController.ejecutarOperacion(req, res, next);
+});
+
 asistenteAuthRouter.post(`${base}/identificar`, [], (req, res, next) => {
   asistenteAuthController.identificar(req, res, next);
 });

@@ -34,6 +34,9 @@ const MENSAJE_PROCESO_VENCIDO = 'La verificación venció. Volvé a ingresar tu 
 const MENSAJE_DESHABILITADO = 'Tu acceso al asistente está deshabilitado. Comunicate con Lince.'
 const MENSAJE_NO_CONFIRMADO = 'No pudimos confirmar que sos vos. Probá de nuevo.'
 const MENSAJE_OTRO_TELEFONO = 'Ya tenés otro teléfono vinculado. Para cambiarlo, comunicate con soporte.'
+// Parámetro general con los botones de operaciones frecuentes de la PWA (lista JSON)
+const PARAMETRO_OPERACIONES = 'PWAOP'
+const GRUPOS_OPERACION = ['principal', 'gestiones']
 const INTENTOS_CARA = 3
 const LARGO_MAXIMO_MENSAJE = 2000
 // Con este mensaje la app arranca la conversación, para mostrar el saludo y el menú del asistente
@@ -408,6 +411,86 @@ export class AsistenteAuthController extends BaseController {
     } catch (error) {
       return next(error)
     }
+  }
+
+  // Botones de operaciones frecuentes de la PWA. Consultarlos no renueva la sesión
+  async getOperaciones(req: any, res: Response, next: NextFunction) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      const sesion = await this.getSesion(req, queryRunner)
+      this.jsonRes({ activa: !!sesion, operaciones: sesion ? await this.getOperacionesPwa(queryRunner) : [] }, res)
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Operación directa, sin la IA: solo las configuradas en PWAOP sin mensaje
+  async ejecutarOperacion(req: any, res: Response, next: NextFunction) {
+    const id = String(req.body?.id ?? '').trim()
+    const usuario = 'anon'
+    let sesion: any
+    let operacion: any
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      sesion = await this.getSesion(req, queryRunner)
+      if (sesion)
+        operacion = (await this.getOperacionesPwa(queryRunner)).find(op => op.id === id && !op.mensaje)
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+
+    try {
+      if (!sesion) {
+        this.jsonRes({ activa: false }, res)
+        return
+      }
+      if (!operacion)
+        throw new ClientException('Esa operación no está disponible.')
+
+      this.renovarSesion(res, sesion.id)
+      const mensajes = await chatBotController.operacionPwa(sesion.PersonalId, operacion.id, operacion.texto)
+      this.jsonRes({ activa: true, mensajes }, res)
+    } catch (error) {
+      return next(error)
+    }
+  }
+
+  // Lista de PWAOP ordenada. Las que tienen mensaje se mandan a la IA; las demás tienen que existir
+  // como operación en mess. Una mal cargada se deja afuera y se avisa en la consola
+  private async getOperacionesPwa(queryRunner: any) {
+    const lista = await this.leerParametro(queryRunner, PARAMETRO_OPERACIONES, [])
+    if (!Array.isArray(lista)) {
+      console.error(`[asistente-auth] El parámetro general ${PARAMETRO_OPERACIONES} tiene que ser una lista`)
+      throw new ClientException(MENSAJE_NO_DISPONIBLE)
+    }
+
+    const operaciones = []
+    for (const op of lista) {
+      const id = String(op?.id ?? '').trim()
+      const mensaje = String(op?.mensaje ?? '').trim()
+      const valida = id && String(op?.texto ?? '').trim() && String(op?.icono ?? '').trim()
+        && GRUPOS_OPERACION.includes(op?.grupo) && Number.isFinite(Number(op?.orden))
+        && (mensaje || chatBotController.existeOperacionPwa(id))
+      if (!valida) {
+        console.error(`[asistente-auth] Operación mal cargada en ${PARAMETRO_OPERACIONES}, se deja afuera: ${JSON.stringify(op)}`)
+        continue
+      }
+      operaciones.push({
+        id,
+        texto: String(op.texto).trim(),
+        icono: String(op.icono).trim(),
+        color: op.color ? String(op.color) : null,
+        grupo: op.grupo,
+        orden: Number(op.orden),
+        mensaje: mensaje || null
+      })
+    }
+    return operaciones.sort((a, b) => a.orden - b.orden)
   }
 
   // Conversación en curso, para mostrarla al volver a abrir la app

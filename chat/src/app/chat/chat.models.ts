@@ -33,8 +33,12 @@ export interface ChatMensaje {
   error?: string;
   // No se envió porque venció la sesión: se conserva al volver a la conversación
   porSesion?: boolean;
+  // Operación directa de mess que pidió la persona: al reintentar se vuelve a pedir
+  operacion?: string;
 }
 
+// Botón de operación frecuente, configurado en mess (PWAOP): con mensaje lo responde la IA;
+// sin mensaje ni acciones, mess lo resuelve directo
 export interface AccionRapida {
   id: string;
   etiqueta: string;

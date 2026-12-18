@@ -42,6 +42,7 @@
   }
 </main>
 
+@if (accionesVisibles().length) {
 <nav class="operaciones">
   <div class="operaciones-titulo">
     @if (submenu(); as sub) {
@@ -62,6 +63,7 @@
     }
   </div>
 </nav>
+}
 
 <footer class="pie">
   <form class="formulario" (submit)="alEnviar($event)">
