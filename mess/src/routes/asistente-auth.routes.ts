@@ -5,6 +5,18 @@ export const asistenteAuthRouter = Router();
 const base = "";
 
 // PWA de asociados (/chat): sin login del ERP
+asistenteAuthRouter.get(`${base}/sesion`, [], (req, res, next) => {
+  asistenteAuthController.consultarSesion(req, res, next);
+});
+
+asistenteAuthRouter.get(`${base}/conversacion`, [], (req, res, next) => {
+  asistenteAuthController.getConversacion(req, res, next);
+});
+
+asistenteAuthRouter.post(`${base}/mensaje`, [], (req, res, next) => {
+  asistenteAuthController.enviarMensaje(req, res, next);
+});
+
 asistenteAuthRouter.post(`${base}/identificar`, [], (req, res, next) => {
   asistenteAuthController.identificar(req, res, next);
 });

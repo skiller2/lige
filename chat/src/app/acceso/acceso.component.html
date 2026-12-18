@@ -112,6 +112,19 @@
         </div>
         <button type="button" class="enviar" (click)="acceso.volver()">Volver al inicio</button>
       </div>
+    } @else if (acceso.paso() === 'sinConexion') {
+      <div class="formulario">
+        <div class="aviso" role="alert">
+          <span class="aviso-icono" aria-hidden="true">
+            <span nz-icon nzType="exclamation" nzTheme="outline"></span>
+          </span>
+          <div>
+            <h1 class="paso-titulo">No pudimos conectarnos</h1>
+            <p class="ayuda">Revisá tu conexión a internet y probá de nuevo. Si sigue sin funcionar, comunicate con soporte.</p>
+          </div>
+        </div>
+        <button type="button" class="enviar" (click)="acceso.iniciar()">Reintentar</button>
+      </div>
     } @else {
       <form class="formulario" (submit)="alContinuar($event)">
         <div>

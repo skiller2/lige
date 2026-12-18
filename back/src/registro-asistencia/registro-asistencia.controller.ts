@@ -476,7 +476,7 @@ export class RegistroAsistenciaController extends BaseController {
           WHERE sitrev.PersonalId = per.PersonalId
             AND sitrev.PersonalSituacionRevistaSituacionId IN (2, 10, 12)
             AND sitrev.PersonalSituacionRevistaDesde <= @0
-            AND ISNULL(sitrev.PersonalSituacionRevistaHasta, '9999-12-31') >= @0)
+            AND ISNULL(sitrev.PersonalSituacionRevistaHasta, '9999-12-31') >= CAST(@0 AS DATE))
         ${PersonalId ? 'AND per.PersonalId = @2' : ''}
     `, [fecha, VERSION_VECTOR_FACIAL, PersonalId ?? null])
 
@@ -841,7 +841,7 @@ export class RegistroAsistenciaController extends BaseController {
       FROM Personal per
       JOIN PersonalSituacionRevista sitrev ON sitrev.PersonalId = per.PersonalId
         AND sitrev.PersonalSituacionRevistaDesde <= @0
-        AND ISNULL(sitrev.PersonalSituacionRevistaHasta, '9999-12-31') >= @0
+        AND ISNULL(sitrev.PersonalSituacionRevistaHasta, '9999-12-31') >= CAST(@0 AS DATE)
       JOIN DocumentoImagenFoto foto ON foto.PersonalId = per.PersonalId
       JOIN Documento doc ON doc.DocumentoId = foto.DocumentoId
       WHERE sitrev.PersonalSituacionRevistaSituacionId IN (2, 10, 12)

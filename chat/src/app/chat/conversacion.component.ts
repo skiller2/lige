@@ -19,13 +19,15 @@ export class ConversacionComponent {
   private readonly acceso = inject(AccesoService);
 
   readonly texto = signal('');
-  readonly puedeEnviar = computed(() => this.texto().trim().length > 0);
+  readonly ocupado = computed(() => this.chat.escribiendo() || this.chat.cargando());
+  readonly puedeEnviar = computed(() => this.texto().trim().length > 0 && !this.ocupado());
 
   readonly submenu = signal<AccionRapida | null>(null);
   readonly accionesVisibles = computed(() => this.submenu()?.acciones ?? this.chat.accionesRapidas);
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
 
   constructor() {
+    this.chat.abrir();
     effect(() => {
       this.chat.mensajes();
       this.chat.escribiendo();

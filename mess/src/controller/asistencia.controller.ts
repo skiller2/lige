@@ -287,7 +287,7 @@ export class AsistenciaController extends BaseController {
           WHERE sitrev.PersonalId = foto.PersonalId
             AND sitrev.PersonalSituacionRevistaSituacionId IN (2, 10, 12)
             AND sitrev.PersonalSituacionRevistaDesde <= @2
-            AND ISNULL(sitrev.PersonalSituacionRevistaHasta, '9999-12-31') >= @2)
+            AND ISNULL(sitrev.PersonalSituacionRevistaHasta, '9999-12-31') >= CAST(@2 AS DATE))
     `, [personalId, VERSION_VECTOR_FACIAL, new Date()])
     return fotos.length > 0
   }

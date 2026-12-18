@@ -3,12 +3,13 @@ import type { NextFunction, Response } from "express";
 import { randomBytes, randomInt } from "node:crypto";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { botServer, dbServer } from "../index.ts";
-import { asistenciaController } from "./controller.module.ts";
+import { asistenciaController, chatBotController } from "./controller.module.ts";
 
 // Ingreso a la PWA de asociados (/chat), con un solo teléfono vinculado por persona (credencial WebAuthn):
 // - Sin teléfono vinculado: CUIT, código enviado por WhatsApp, foto de la cara y vinculación del teléfono.
 // - Con teléfono vinculado: CUIT, código solo si lo pide PWAWA, y confirmación con el teléfono.
-// La sesión se abre recién al vincular o al confirmar con el teléfono. Salir desvincula.
+// La sesión se abre recién al vincular o al confirmar con el teléfono, y vence después de minutosSesion
+// (PWAWA) sin uso. Salir desvincula.
 // AsistenteAuth.WebAuthn es el id de la credencial y PublicKey su clave pública, los dos en base64url.
 // Lectura de AsistenteAuth.Codigo / FechaCodigo:
 // - FechaCodigo NULL: nunca validó un código o salió de la app; se le pide uno nuevo.
@@ -18,7 +19,7 @@ import { asistenciaController } from "./controller.module.ts";
 // Parámetro general con las variables del ingreso a la PWA
 const PARAMETRO_PWA = 'PWAWA'
 // Valores numéricos obligatorios del parámetro (codigoWhatsappSiempre es booleano y se valida aparte)
-const CAMPOS_NUMERICOS_PWA = ['diasCodigoWhatsapp', 'minutosVencimientoCodigo', 'intentosCodigo']
+const CAMPOS_NUMERICOS_PWA = ['diasCodigoWhatsapp', 'minutosVencimientoCodigo', 'intentosCodigo', 'minutosSesion']
 // Parámetro general con la detección del rostro; el umbral de similitud lo usa solo back
 const PARAMETRO_ROSTRO = 'ROSTR'
 const CAMPOS_DETECCION = ['intervaloDeteccionMs', 'tiempoEstableMs', 'tamanioMinimoRostro', 'desvioMaximoCentro', 'confianzaMinimaDeteccion', 'ladoFoto']
@@ -34,6 +35,9 @@ const MENSAJE_DESHABILITADO = 'Tu acceso al asistente está deshabilitado. Comun
 const MENSAJE_NO_CONFIRMADO = 'No pudimos confirmar que sos vos. Probá de nuevo.'
 const MENSAJE_OTRO_TELEFONO = 'Ya tenés otro teléfono vinculado. Para cambiarlo, comunicate con soporte.'
 const INTENTOS_CARA = 3
+const LARGO_MAXIMO_MENSAJE = 2000
+// Con este mensaje la app arranca la conversación, para mostrar el saludo y el menú del asistente
+const MENSAJE_INICIO = 'Hola'
 const VIGENCIA_PROCESO_MS = 10 * 60 * 1000
 const COOKIE_PROCESO = 'asistente-proceso'
 const COOKIE_SESION = 'asistente-sesion'
@@ -60,7 +64,10 @@ type ProcesoIngreso = {
 
 type SesionAsistente = {
   PersonalId: number
+  nombre: string
   credencial: string
+  duracionMs: number
+  vence: number
 }
 
 export class AsistenteAuthController extends BaseController {
@@ -99,31 +106,44 @@ export class AsistenteAuthController extends BaseController {
     return { id, proceso }
   }
 
-  // Termina el ingreso: queda una sola sesión por persona. La cookie no lleva vencimiento, dura
-  // hasta que se cierra el navegador
-  private abrirSesion(res: Response, idProceso: string, PersonalId: number, credencial: string) {
+  // Termina el ingreso: queda una sola sesión por persona
+  private abrirSesion(res: Response, idProceso: string, proceso: ProcesoIngreso, credencial: string, minutosSesion: number) {
+    const { PersonalId, nombre } = proceso
+    const ahora = Date.now()
     for (const [idSesion, sesion] of this.sesiones)
-      if (sesion.PersonalId === PersonalId) this.sesiones.delete(idSesion)
+      if (sesion.PersonalId === PersonalId || sesion.vence <= ahora) this.sesiones.delete(idSesion)
 
     const id = randomBytes(32).toString('base64url')
-    this.sesiones.set(id, { PersonalId, credencial })
-    res.cookie(COOKIE_SESION, id, OPCIONES_COOKIE)
+    this.sesiones.set(id, { PersonalId, nombre, credencial, duracionMs: minutosSesion * 60 * 1000, vence: 0 })
+    this.renovarSesion(res, id)
     this.borrarProceso(res, idProceso)
   }
 
-  // Sesión de la cookie, o null. Se controla siempre contra la base: si se deshabilitó a la persona o
-  // se cambió la credencial, la sesión deja de valer
+  // Vuelve a contar los minutos sin uso, en la sesión y en la cookie
+  renovarSesion(res: Response, id: string) {
+    const sesion = this.sesiones.get(id)
+    if (!sesion) return
+    sesion.vence = Date.now() + sesion.duracionMs
+    res.cookie(COOKIE_SESION, id, { ...OPCIONES_COOKIE, maxAge: sesion.duracionMs })
+  }
+
+  // Sesión de la cookie, o null si no hay o venció. Se controla siempre contra la base: si se deshabilitó
+  // a la persona, cambió su situación de revista o se cambió la credencial, la sesión deja de valer
   async getSesion(req: any, queryRunner: any) {
     const id = this.leerCookie(req, COOKIE_SESION)
     const sesion = this.sesiones.get(id)
     if (!sesion) return null
-
-    const auth = await this.getAuth(queryRunner, sesion.PersonalId)
-    if (!auth?.IndActivo || auth.WebAuthn !== sesion.credencial) {
+    if (sesion.vence <= Date.now()) {
       this.sesiones.delete(id)
       return null
     }
-    return { id, PersonalId: sesion.PersonalId }
+
+    const auth = await this.getAuth(queryRunner, sesion.PersonalId)
+    if (!auth?.IndActivo || auth.WebAuthn !== sesion.credencial || !(await this.situacionHabilitada(queryRunner, sesion.PersonalId))) {
+      this.sesiones.delete(id)
+      return null
+    }
+    return { id, PersonalId: sesion.PersonalId, nombre: sesion.nombre }
   }
 
   // Dominio y origen de la PWA: salen solo del .env, nunca de los headers del pedido
@@ -203,6 +223,7 @@ export class AsistenteAuthController extends BaseController {
       diasCodigoWhatsapp: Number(valores.diasCodigoWhatsapp),
       minutosVencimientoCodigo: Number(valores.minutosVencimientoCodigo),
       intentosCodigo: Number(valores.intentosCodigo),
+      minutosSesion: Number(valores.minutosSesion),
       // Opcional, solo para pruebas: si tiene valor, el código se manda siempre a este número
       telefonoPruebas: valores.telefonoPruebas ? String(valores.telefonoPruebas).replace(/\D/g, '') : ''
     }
@@ -219,6 +240,15 @@ export class AsistenteAuthController extends BaseController {
       LEFT JOIN BotRegTelefonoPersonal reg ON reg.PersonalId = per.PersonalId
       WHERE cuit.PersonalCUITCUILCUIT = @0
     `, [cuit, new Date()])
+  }
+
+  private async situacionHabilitada(queryRunner: any, PersonalId: number) {
+    const rows = await queryRunner.query(`
+      SELECT sitrev.PersonalSituacionRevistaSituacionId
+      FROM PersonalSituacionRevista sitrev
+      WHERE sitrev.PersonalId = @0 AND sitrev.PersonalSituacionRevistaDesde<=@1 AND ISNULL(sitrev.PersonalSituacionRevistaHasta,'9999-12-31')>=CAST(@1 AS DATE)
+    `, [PersonalId, new Date()])
+    return rows.some((r: any) => SITUACIONES_HABILITADAS.includes(r.PersonalSituacionRevistaSituacionId))
   }
 
   private async getAuth(queryRunner: any, PersonalId: number) {
@@ -334,6 +364,73 @@ export class AsistenteAuthController extends BaseController {
     }
   }
 
+  // Al abrir la PWA: con la sesión vigente se entra directo. Consultarla no la renueva
+  async consultarSesion(req: any, res: Response, next: NextFunction) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      const sesion = await this.getSesion(req, queryRunner)
+      this.jsonRes({ activa: !!sesion, nombre: sesion?.nombre ?? '' }, res)
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Mensaje del chat: solo con sesión vigente, que se renueva con cada mensaje
+  async enviarMensaje(req: any, res: Response, next: NextFunction) {
+    try {
+      const sesion = await this.leerSesion(req)
+      if (!sesion) {
+        this.jsonRes({ activa: false }, res)
+        return
+      }
+
+      // Inicio: solo si no hay una conversación en curso, por ejemplo abierta en otra pestaña
+      if (req.body?.inicio === true) {
+        const enCurso = chatBotController.getConversacionPwa(sesion.PersonalId)
+        this.renovarSesion(res, sesion.id)
+        const mensajes = enCurso.length ? enCurso : await chatBotController.chatAgentPwa(sesion.PersonalId, MENSAJE_INICIO, {}, true)
+        this.jsonRes({ activa: true, mensajes }, res)
+        return
+      }
+
+      const mensaje = String(req.body?.mensaje ?? '').trim()
+      if (!mensaje)
+        throw new ClientException('Escribí un mensaje.')
+      if (mensaje.length > LARGO_MAXIMO_MENSAJE)
+        throw new ClientException(`El mensaje es muy largo. Escribilo en menos de ${LARGO_MAXIMO_MENSAJE} caracteres.`)
+
+      this.renovarSesion(res, sesion.id)
+      const mensajes = await chatBotController.chatAgentPwa(sesion.PersonalId, mensaje, {})
+      this.jsonRes({ activa: true, mensajes }, res)
+    } catch (error) {
+      return next(error)
+    }
+  }
+
+  // Conversación en curso, para mostrarla al volver a abrir la app
+  async getConversacion(req: any, res: Response, next: NextFunction) {
+    try {
+      const sesion = await this.leerSesion(req)
+      this.jsonRes({ activa: !!sesion, mensajes: sesion ? chatBotController.getConversacionPwa(sesion.PersonalId) : [] }, res)
+    } catch (error) {
+      return next(error)
+    }
+  }
+
+  // La conexión se libera enseguida: la respuesta de la IA puede demorar
+  private async leerSesion(req: any) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      return await this.getSesion(req, queryRunner)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
   // Al salir se desvincula el teléfono: el próximo ingreso pide código y cara, en este u otro teléfono
   async salir(req: any, res: Response, next: NextFunction) {
     const usuario = 'anon'
@@ -346,6 +443,7 @@ export class AsistenteAuthController extends BaseController {
       await queryRunner.query(`UPDATE AsistenteAuth SET PublicKey=NULL, WebAuthn=NULL, Codigo=NULL, FechaCodigo=NULL WHERE PersonalId=@0`, [sesion.PersonalId])
 
       this.sesiones.delete(sesion.id)
+      chatBotController.borrarConversacionPwa(sesion.PersonalId)
       res.clearCookie(COOKIE_SESION, OPCIONES_COOKIE)
 
       this.jsonRes({ salio: true }, res)
@@ -517,6 +615,7 @@ export class AsistenteAuthController extends BaseController {
       const { id, proceso } = actual
       const { PersonalId } = proceso
       const { rpID, origin } = this.getConfigWebAuthn()
+      const { minutosSesion } = await this.getParametrosPwa(queryRunner)
 
       const desafio = proceso.desafio
       proceso.desafio = ''
@@ -567,7 +666,7 @@ export class AsistenteAuthController extends BaseController {
 
       await queryRunner.commitTransaction()
 
-      this.abrirSesion(res, id, PersonalId, credencial)
+      this.abrirSesion(res, id, proceso, credencial, minutosSesion)
       this.jsonRes({ paso: 'listo', nombre: proceso.nombre }, res)
     } catch (error) {
       await this.rollbackTransaction(queryRunner)
@@ -628,6 +727,7 @@ export class AsistenteAuthController extends BaseController {
       const { id, proceso } = actual
       const { PersonalId } = proceso
       const { rpID, origin } = this.getConfigWebAuthn()
+      const { minutosSesion } = await this.getParametrosPwa(queryRunner)
 
       const desafio = proceso.desafio
       proceso.desafio = ''
@@ -662,7 +762,7 @@ export class AsistenteAuthController extends BaseController {
       if (!acceso.actualizadas)
         throw new ClientException(MENSAJE_NO_CONFIRMADO)
 
-      this.abrirSesion(res, id, PersonalId, auth.WebAuthn)
+      this.abrirSesion(res, id, proceso, auth.WebAuthn, minutosSesion)
       this.jsonRes({ paso: 'listo', nombre: proceso.nombre }, res)
     } catch (error) {
       return next(error)

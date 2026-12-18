@@ -12,8 +12,20 @@
 <main class="lista" #lista>
   @for (m of chat.mensajes(); track m.id) {
     <div class="burbuja" [class.enviada]="m.role === 'user'" [class.recibida]="m.role !== 'user'">
-      <div class="contenido">{{ m.content }}</div>
+      <div class="contenido">@for (t of m.tramos; track $index) {@if (t.enlace) {<a [href]="t.texto" target="_blank" rel="noopener">{{ t.texto }}</a>} @else {<span>{{ t.texto }}</span>}}</div>
+      @for (d of m.documentos; track d.url) {
+        <a class="documento" [href]="d.url" target="_blank" rel="noopener">
+          <span nz-icon nzType="file-text" nzTheme="outline"></span>
+          {{ d.nombre }}
+        </a>
+      }
       <div class="hora">{{ m.fecha | date: 'HH:mm' }}</div>
+      @if (m.estado === 'error') {
+        <div class="sin-enviar" role="alert">
+          {{ m.error }}
+          <button type="button" class="reintentar" [disabled]="ocupado()" (click)="chat.reintentar(m)">Reintentar</button>
+        </div>
+      }
       @if (m.opciones?.length) {
         <div class="opciones">
           @for (op of m.opciones; track op.id) {
@@ -43,7 +55,7 @@
   </div>
   <div class="acciones">
     @for (a of accionesVisibles(); track a.id) {
-      <button type="button" class="accion" [style.--color]="a.color ?? '#124734'" (click)="elegirAccion(a)">
+      <button type="button" class="accion" [style.--color]="a.color ?? '#124734'" [disabled]="ocupado()" (click)="elegirAccion(a)">
         <span class="accion-icono"><span nz-icon [nzType]="a.icono" nzTheme="outline"></span></span>
         <span>{{ a.etiqueta }}</span>
       </button>
@@ -58,6 +70,7 @@
       type="text"
       placeholder="Escribí un mensaje"
       autocomplete="off"
+      maxlength="2000"
       [value]="texto()"
       (input)="alEscribir($event)"
     />

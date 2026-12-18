@@ -1,9 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import { firstValueFrom } from 'rxjs';
+import { TimeoutError, firstValueFrom, timeout } from 'rxjs';
 
-export type PasoAcceso = 'inicio' | 'cuit' | 'codigo' | 'cara' | 'vincular' | 'autenticar' | 'aviso' | 'listo';
+export type PasoAcceso = 'inicio' | 'cuit' | 'codigo' | 'cara' | 'vincular' | 'autenticar' | 'aviso' | 'sinConexion' | 'listo';
 
 // Detección del rostro en pantalla: parámetro general ROSTR, el mismo de registro-asistencia
 export interface DeteccionRostro {
@@ -18,6 +18,9 @@ export interface DeteccionRostro {
 // CUIT del último ingreso en este dispositivo: al abrir la app se vuelve a identificar sin pedirlo
 const CLAVE_CUIT = 'asistente-cuit';
 
+// Si al abrir la app mess no responde en este tiempo, se muestra la pantalla sin conexión
+const ESPERA_INICIO_MS = 15000;
+
 const MENSAJE_SIN_BLOQUEO = 'Para usar el asistente, tu teléfono tiene que tener un bloqueo de pantalla: cara, huella, PIN o patrón. Activalo en los ajustes del teléfono y volvé a intentar.';
 
 // Ingreso a la PWA (mess /api/asistente-auth): CUIT, código enviado por WhatsApp si hace falta, y
@@ -26,12 +29,10 @@ const MENSAJE_SIN_BLOQUEO = 'Para usar el asistente, tu teléfono tiene que tene
 export class AccesoService {
   private readonly http = inject(HttpClient);
 
-  private readonly cuitGuardado = localStorage.getItem(CLAVE_CUIT) ?? '';
-
-  private readonly _paso = signal<PasoAcceso>(this.cuitGuardado ? 'inicio' : 'cuit');
+  private readonly _paso = signal<PasoAcceso>('inicio');
   readonly paso = this._paso.asReadonly();
 
-  private readonly _cuit = signal(this.cuitGuardado);
+  private readonly _cuit = signal(localStorage.getItem(CLAVE_CUIT) ?? '');
   readonly cuit = this._cuit.asReadonly();
 
   private readonly _telefonoOculto = signal('');
@@ -62,22 +63,47 @@ export class AccesoService {
   readonly deteccion = this._deteccion.asReadonly();
 
   constructor() {
-    // mess decide con PWAWA si alcanza con el teléfono vinculado o si hay que pedir un código nuevo
-    if (this.cuitGuardado) this.identificar(this.cuitGuardado);
+    this.iniciar();
+  }
+
+  // Al abrir la app y al reintentar sin conexión. Con la sesión vigente se entra directo; si no, y ya se
+  // conoce el CUIT, mess decide con PWAWA si alcanza con el teléfono vinculado o si pide un código nuevo
+  async iniciar(): Promise<void> {
+    this._paso.set('inicio');
+    try {
+      const res: any = await firstValueFrom(this.http.get('/mess/api/asistente-auth/sesion').pipe(timeout(ESPERA_INICIO_MS)));
+      if (res?.data?.activa) {
+        this._nombre.set(res.data.nombre ?? '');
+        this.ingresar();
+        return;
+      }
+    } catch (err) {
+      console.error('[acceso] No se pudo consultar la sesión', err);
+      if (this.sinRespuesta(err)) {
+        this._paso.set('sinConexion');
+        return;
+      }
+    }
+    if (this._cuit()) await this.identificar(this._cuit());
+    else this._paso.set('cuit');
   }
 
   async identificar(cuit: string): Promise<void> {
     this._cargando.set(true);
     this._error.set('');
+    this._cuit.set(cuit);
     try {
       const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/identificar', { cuit }));
       const data = res?.data;
-      this._cuit.set(cuit);
       this._telefonoOculto.set(data?.telefonoOculto ?? '');
       this._codigoEnviado.set(!!data?.codigoEnviado);
       if (data?.paso === 'autenticar') await this.pedirAutenticacion();
       else this._paso.set('codigo');
     } catch (err) {
+      if (this.sinRespuesta(err)) {
+        this._paso.set('sinConexion');
+        return;
+      }
       this._paso.set('cuit');
       this._error.set(this.mensajeError(err));
     } finally {
@@ -239,8 +265,13 @@ export class AccesoService {
     return 'No se completó la verificación. Probá de nuevo.';
   }
 
+  // mess caído, sin internet o demorado: los errores que responde mess siempre traen msg
+  private sinRespuesta(err: any): boolean {
+    return err instanceof TimeoutError || (err instanceof HttpErrorResponse && !err.error?.msg);
+  }
+
   // mess devuelve el mensaje en msg, como texto o como lista de textos
-  private mensajeError(err: any): string {
+  mensajeError(err: any): string {
     const msg = err?.error?.msg;
     const texto = Array.isArray(msg) ? msg.join(' ') : msg;
     return texto ? String(texto) : 'No pudimos conectarnos. Probá de nuevo.';

@@ -112,6 +112,42 @@
   overflow-wrap: anywhere;
 }
 
+.contenido a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.documento {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border: 1px solid @verde;
+  border-radius: 12px;
+  color: @verde;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.sin-enviar {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.reintentar {
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .hora {
   margin-top: 2px;
   font-size: 12px;
@@ -234,6 +270,11 @@
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
 
   &:active {
     border-color: var(--color);
