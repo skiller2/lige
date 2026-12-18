@@ -359,7 +359,7 @@ export class BaseController {
       const descarga = await fetch(url, { method: 'HEAD' })
       if (!descarga.ok)
         throw new ClientException(`El documento no se pudo descargar (${descarga.status})`, url)
-      return { url }
+      return { url, documentoUrl: url, DocumentoId }
     } else {
       throw new ClientException(`Documento no localizado`, this.pathDocuments + '/' + doc[0].DocumentoPath)
     }

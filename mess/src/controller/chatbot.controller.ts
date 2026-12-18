@@ -13,8 +13,8 @@ import type { QueryRunner } from "typeorm";
 // Funciones que cambian el registro del teléfono en WhatsApp: la PWA lo necesita para el ingreso y no las usa
 const FUNCIONES_REGISTRO_BOT = ['genTelCode', 'validarCodigo', 'removeCode', 'delTelefonoPersona']
 
-// En la PWA el documento viaja junto con la respuesta y se muestra como un botón
-const DOCUMENTO_EN_PWA = { documentoEnviado: true, mensaje: 'El documento aparece en la aplicación junto con tu respuesta, para tocarlo y descargarlo. No se envió por WhatsApp.' }
+// Texto que acompaña al botón del documento en la PWA
+const MENSAJE_PWA_DOCUMENTO = 'Te envío el documento. Tocalo para descargarlo.'
 
 const PREFIJO_CHAT_PWA = 'pwa-'
 const MENSAJE_PWA_SIN_RESPUESTA = 'No pudimos responderte. Probá de nuevo en unos minutos.'
@@ -502,15 +502,17 @@ export class ChatBotController extends BaseController {
     return msgs
       .filter(m => m.content && !m.debug && (m.role === ChatRole.USER || (m.role === ChatRole.ASSISTANT && !m.tool_calls?.length)))
       .map(m => {
+        // El documento llega como un mensaje con documentoUrl: en la PWA se muestra como un botón
+        const url: string = m.documentoUrl
         return {
           role: m.role,
-          content: m.content,
+          content: url ? MENSAJE_PWA_DOCUMENTO : m.content,
           fecha: m.fecha ?? null,
-          documentos: (m.documents ?? []).map((url: string) => ({
-            nombre: url.split('/').at(-1),
+          documentos: url ? [{
+            nombre: url.substring(url.lastIndexOf('/') + 1),
             // Ruta dentro de la API: URL_API puede no ser accesible desde el teléfono de la persona
             ruta: encodeURI(url.replace(this.apiPath, ''))
-          }))
+          }] : []
         }
       })
   }
@@ -558,8 +560,6 @@ export class ChatBotController extends BaseController {
       }
 
       const now = new Date()
-      // Documentos que se mandan junto con la respuesta final de la IA
-      const documents = []
 
       do {
         recall = false
@@ -594,14 +594,10 @@ export class ChatBotController extends BaseController {
                 output = { Error: 'NO_DISPONIBLE', mensaje: 'No se hizo ningún cambio. En la aplicación el teléfono se desvincula con el botón Salir.' }
                 break;
               case 'genTelCode':
-                const linkVigenciaHs: number = (process.env.LINK_VIGENCIA) ? Number(process.env.LINK_VIGENCIA) : 3
-                const ret = await personalController.genTelCode(chatId)
-                output = { url: `${process.env.URL_LINK}/#/init/ident;encTelNro=${encodeURIComponent(ret.encTelNro)}`, encTelNro: ret.encTelNro, linkVigenciaHs }
+                output = await personalController.genTelCode(chatId)
                 break;
               case 'getPersonaState': {
-                // El modelo no ve el código esperado, solo si hay uno pendiente
-                const { codigo, ...estado } = await personalController.getPersonaState(telefono)
-                output = { ...estado, codigoPendiente: !!codigo }
+                output = await personalController.getPersonaState(telefono)
                 break;
               }
               case 'delTelefonoPersona':
@@ -659,32 +655,13 @@ export class ChatBotController extends BaseController {
                   output = { Error: 'SIN_DOCUMENTO', mensaje: 'No hay documento para ese período.' }
                   break;
                 }
-                try {
-                  output = await this.getURLDocumentoNew(docs[0].DocumentoId, queryRunner)
-                  await this.addToDocLog(docs[0].DocumentoId, telefono, personalId)
-                  // Por WhatsApp se manda el archivo
-                  if (botServer.iaHistorial[chatId].origen == ChatOrigin.MENSAJERIA) {
-                    documents.push((output as any).url)
-                    output = { documentoEnviado: true }
-                  } else if (origen === ChatOrigin.PWA) {
-                    documents.push((output as any).url)
-                    output = DOCUMENTO_EN_PWA
-                  }
-                } catch (e) {
-                  console.error(`[IA][${chatId}] getDocumentoPorPeriodo falló DocumentoId=${docs[0].DocumentoId}: ${e?.message}`)
-                  output = { Error: 'ARCHIVO_NO_DISPONIBLE', mensaje: 'El archivo no se encuentra disponible.' }
-                }
+                output = await this.getURLDocumentoNew(docs[0].DocumentoId, queryRunner)
                 break;
               }
               case 'getAdelantoLimits': {
                 // El período es siempre el actual
-                const { maxImporte, minImporte, fechaLimite, maxCantAdelantos } = PersonalController.getAdelantoLimits(now)
-                output = {
-                  periodo: `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`,
-                  plazoVigente: now <= fechaLimite,
-                  fechaLimite: fechaLimite.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
-                  minImporte, maxImporte, maxCantAdelantos
-                }
+                output = PersonalController.getAdelantoLimits(now)
+                //Ojo antes se mandaba la fecha en formato local  fechaLimite: fechaLimite.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
                 break;
               }
               case 'getPersonalAdelanto': {
@@ -718,25 +695,9 @@ export class ChatBotController extends BaseController {
                   [args.DocumentoId, personalId]
                 )
                 if (!docPropio.length) {
-                  output = { Error: 'DOCUMENTO_NO_AUTORIZADO', mensaje: 'El documento solicitado no corresponde a la persona.' }
-                  break;
+                  throw new ClientException('DOCUMENTO_NO_AUTORIZADO', 'El documento solicitado no corresponde a la persona.')
                 }
-                try {
                   output = await this.getURLDocumentoNew(args.DocumentoId, queryRunner)
-                  // Registra la entrega igual que flowDescargaDocs
-                  await this.addToDocLog(args.DocumentoId, telefono, personalId)
-                  // Por WhatsApp se manda el archivo
-                  if (botServer.iaHistorial[chatId].origen == ChatOrigin.MENSAJERIA) {
-                    documents.push((output as any).url)
-                    output = { documentoEnviado: true }
-                  } else if (origen === ChatOrigin.PWA) {
-                    documents.push((output as any).url)
-                    output = DOCUMENTO_EN_PWA
-                  }
-                } catch (e) {
-                  console.error(`[IA][${chatId}] getURLDocumentoNew falló DocumentoId=${args.DocumentoId}: ${e?.message}`, e?.extended ?? e?.cause ?? '')
-                  output = { Error: 'ARCHIVO_NO_DISPONIBLE', mensaje: 'El archivo no se encuentra disponible.' }
-                }
                 break;
               case 'getBackupNovedad':
                 output = await novedadController.getBackupNovedad(personalId)
@@ -873,9 +834,16 @@ export class ChatBotController extends BaseController {
 
             const outputJson = JSON.stringify(output)
 
-            botServer.iaHistorial[chatId].msgs.push({
-              id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true
-            });
+            if ((output as any)?.documentoUrl) {
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: "Archivo enviado exitosamente al usuario", tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true });
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.ASSISTANT, content: (output as any).documentoUrl, documentoUrl: (output as any).documentoUrl, agent: botServer.iaHistorial[chatId].agent, fecha: new Date() });
+              await this.addToDocLog((output as any).DocumentoId, telefono, personalId)
+            } else {
+              botServer.iaHistorial[chatId].msgs.push({
+                id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true
+              });
+
+            }
 
             if (tool.function.name == 'transferirAgente' && (output as any)?.ChatBotPromptCodigo) {
               botServer.iaHistorial[chatId].tools = (output as any)?.IaTools ? JSON.parse((output as any).IaTools) : []
@@ -891,9 +859,6 @@ export class ChatBotController extends BaseController {
           recall = true
         }
       } while (recall);
-      // Los documentos de las tools viajan con la respuesta final de la IA
-      if (documents.length)
-        botServer.iaHistorial[chatId].msgs.at(-1).documents = documents
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
       return { nuevos }
     } catch (err) {
@@ -905,8 +870,7 @@ export class ChatBotController extends BaseController {
         throw new ClientException(mensaje)
       botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.SYSTEM, content: mensaje, agent: botServer.iaHistorial[chatId].agent, debug: true });
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
-      throw new ClientException(mensaje, nuevos)
-
+      throw new ClientException(mensaje, nuevos)     
     } finally {
       await queryRunner.release()
     }

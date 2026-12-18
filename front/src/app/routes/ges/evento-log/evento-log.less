@@ -35,3 +35,25 @@
 .slick-cell.cell-completado {
   background-color: #d6f5d6 !important;
 }
+
+/* Fila que contiene una celda seleccionada */
+.slick-row:has(.slick-cell.fila-seleccionada) {
+  // position: relative;
+
+  /* Eliminar el indicador individual de la celda */
+  .slick-cell.fila-seleccionada {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+  }
+
+  /* Dibujar un único borde para toda la fila */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgba(37, 99, 235, 0.40);
+    pointer-events: none;
+    z-index: 10;
+  }
+}

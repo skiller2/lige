@@ -223,7 +223,7 @@ export class PersonalController extends BaseController {
       }
     }
 
-    return { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, fullName, codigo, identificadorVinculado }
+    return { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, fullName, codigo, identificadorVinculado, codigoPendiente: !!codigo }
   }
 
   async getPersonalQuery(telefono: string, PersonalId: number) {
@@ -267,8 +267,13 @@ export class PersonalController extends BaseController {
 
       console.log('Cryptos', CryptoJS)
 
+      const linkVigenciaHs: number = (process.env.LINK_VIGENCIA) ? Number(process.env.LINK_VIGENCIA) : 3
 
-      return { encTelNro: encrypted.ciphertext.toString(CryptoJS.default.enc.Hex) }
+      return { 
+        encTelNro: encrypted.ciphertext.toString(CryptoJS.default.enc.Hex), 
+        url: `${process.env.URL_LINK}/#/init/ident;encTelNro=${encodeURIComponent(encrypted.ciphertext.toString(CryptoJS.default.enc.Hex))}`,
+        linkVigenciaHs
+      }
     } catch (error) {
       console.log('Encoding:', error)
       throw error
@@ -464,12 +469,14 @@ export class PersonalController extends BaseController {
   }
 
 
-  static getAdelantoLimits(fecha) {
+  static getAdelantoLimits(fecha: Date) {
     const maxImporte = 150000  //Antes 100000
     const minImporte = 10000
     const maxCantAdelantos = 1  //Antes 1
     const fechaLimite = new Date(fecha.getFullYear(), fecha.getMonth(), 18, 23, 59, 59); // 23:59 del día 18 del mes actual
-    return { maxImporte, minImporte, fechaLimite, maxCantAdelantos }
+    const periodo= `${String(fecha.getMonth() + 1).padStart(2, '0')}/${fecha.getFullYear()}`
+    const plazoVigente= fecha <= fechaLimite
+    return { maxImporte, minImporte, fechaLimite, maxCantAdelantos,periodo,plazoVigente }
   }
 
   static async getPersonalAdelanto(personalId: number, anio: number, mes: number) {

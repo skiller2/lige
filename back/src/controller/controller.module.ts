@@ -77,6 +77,7 @@ import { ParametroGeneralController } from "../parametro-general/parametro-gener
 import { RegistroAsistenciaController } from "../registro-asistencia/registro-asistencia.controller.ts";
 import { TipoAsociadoController } from "../tipo-asociado/tipo-asociado.controller.ts";
 import { CategoriaPersonalController } from "../categoria-personal/categoria-personal.controller.ts";
+import { CargaEfectoController } from "../carga-efecto/carga-efecto.controller.ts";
 
 export const infoController = new InfoController();
 export const authController = new AuthController();
@@ -158,4 +159,5 @@ export const depositosController = new DepositosController()
 export const parametroGeneralController = new ParametroGeneralController()
 export const registroAsistenciaController = new RegistroAsistenciaController()
 export const categoriaPersonalController = new CategoriaPersonalController()
+export const cargaEfectoController = new CargaEfectoController()
 

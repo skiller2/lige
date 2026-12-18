@@ -24,11 +24,6 @@ import { ValorSearchComponent } from '../../../../shared/valor-search/valor-sear
 interface Efecto {
   EfectoId: number | null;
   EfectoDescripcion: string;
-  RubroId: number | null;
-  SubrubroId: number | null;
-  EfectoUnidadMedidaPrincipalId: number | null;
-  EfectoStockMinimo: number | null;
-  EfectoEfectoIndividualDescripcion: string;
   atributos: EfectoAtributo[];
 }
 
@@ -51,23 +46,19 @@ interface Efecto {
     standalone: true,
 })
 
-
 export class CargaEfectoFormComponent {
   onAddorUpdate = output<number | null>()
   crudAccion = input<string>('');
+  ObjetivoId = input<number|null>(0);
   isLoading = signal(false)
 
+  private atributosEfectos = signal<any[]>([])
   private apiService = inject(ApiService)
   private searchService = inject(SearchService)
   
   private readonly efectoDefault:Efecto = {
     EfectoId: NaN,
     EfectoDescripcion: "",
-    RubroId: null,
-    SubrubroId: null,
-    EfectoUnidadMedidaPrincipalId: null,
-    EfectoStockMinimo: null,
-    EfectoEfectoIndividualDescripcion: "",
     atributos: []
   }
 
@@ -91,12 +82,43 @@ export class CargaEfectoFormComponent {
   readonly unidadesMedida = toSignal(this.searchService.getUnidadesMedida(), { initialValue: [] as UnidadMedida[] });
   
   async ngOnInit() {
-    this.efecto().atributos
+    try {
+      const result = await firstValueFrom(this.apiService.getAtributosEfectos())
+      this.atributosEfectos.set(JSON.parse(result[0].Parametros))
+    } catch (error) {
+      
+    }
+    
   }
   
   onEfectoBuscadoChange(event: any): void {
     const efectoId = event?.EfectoId ? Number(event.EfectoId) : null;
-    // this.efectoBuscado.set(efectoId ? { EfectoId: efectoId, EfectoEfectoIndividualId: null, EfectoDescripcion: event?.fullName ?? '' } : null);
+    if (!efectoId) return
+    this.isLoading.set(true)
+
+    // const efecto = this.atributosEfectos().filter(ae => ae.efectoId == efectoId)
+    // console.log('efecto: ',efecto);
+    const atributosId = this.atributosEfectos().find(ae => ae.efectoId == efectoId)?.atributoIngresoId
+
+    if (atributosId) {
+      let structuredAtributos: EfectoAtributo[] = []
+      for (let index = 0; index < atributosId.length; index++) {
+        const newAtributo = structuredClone(this.atributoDefault)
+        newAtributo.EfectoAtributoAtributoId = atributosId[index]
+        structuredAtributos.push(newAtributo)
+      }
+      this.efecto.update(m => ({
+        ...m,
+        atributos: structuredAtributos,
+      }));
+    }else{
+      this.efecto.update(m => ({
+        ...m,
+        atributos: [],
+      }));
+    }
+    
+    this.isLoading.set(false)
   }
 
   addAtributo(e?: MouseEvent): void {
@@ -122,13 +144,23 @@ export class CargaEfectoFormComponent {
       atributos: m.atributos.filter((_, i) => i !== index),
     }));
 
-    if (this.efecto().atributos.length == 0) {
-      this.addAtributo(undefined)
-    }
+    // if (this.efecto().atributos.length == 0) {
+    //   this.addAtributo(undefined)
+    // }
 
   }
 
   async save(): Promise<void> {
-
+    await submit(this.formEfecto, async (form) => {
+      this.isLoading.set(true)
+      let value = {...form().value(), ObjetivoId: this.ObjetivoId()};
+      try {
+        
+      } catch (error) {
+        
+      } finally {
+        this.isLoading.set(false)
+      }
+    });
   }
 }

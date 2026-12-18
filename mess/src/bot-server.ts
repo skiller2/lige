@@ -346,10 +346,11 @@ export class BotServer {
         // Pedidos de tool o mensajes sin texto: son internos, no se envían
         if (m.tool_calls?.length || !m.content) continue;
         try {
-          //documentos que pidió la IA, después su texto
-          for (const document of m.documents ?? [])
-            await this.adapterProvider.sendMessage(chatId, '', { media: document })
-          await this.adapterProvider.sendMessage(chatId, m.content, {})
+          // Si es un documento, se manda el archivo
+          if (m.documentoUrl)
+            await this.adapterProvider.sendMessage(chatId, '', { media: m.documentoUrl})
+          else
+            await this.adapterProvider.sendMessage(chatId, m.content, {})
           m.sendIt = true;
         } catch (error) {
           console.error(`[IA][${chatId}] Error enviando mensaje pendiente:`, error?.message);
