@@ -1,4 +1,4 @@
-import { Component, viewChild, inject, signal, model, computed, effect, ChangeDetectionStrategy, resource } from '@angular/core';
+import { ViewEncapsulation, Component, viewChild, inject, signal, model, computed, effect, ChangeDetectionStrategy, resource } from '@angular/core';
 import { BehaviorSubject, debounceTime, map, switchMap, firstValueFrom } from 'rxjs';
 import { AngularGridInstance, AngularUtilService, Column, GridOption, SlickGrid } from 'angular-slickgrid';
 import { columnTotal, totalRecords } from '../../../shared/custom-search/custom-search';
@@ -36,7 +36,7 @@ import { Selections } from '../../../shared/schemas/filtro';
   selector: 'app-personal',
   templateUrl: './personal.component.html',
   styleUrl: './personal.component.less',
-  // encapsulation: ViewEncapsulation.None,
+  encapsulation: ViewEncapsulation.None,
   imports: [...SHARED_IMPORTS, FiltroBuilderComponent, CommonModule, NzIconModule,
     PersonalFormComponent, LicenciaHistorialDrawerComponent,
     PersonalObjetivoDrawerComponent, PersonalCustodiasDrawerComponent, PersonalDomicilioDrawerComponent,
@@ -70,6 +70,7 @@ export class PersonalComponent {
   private apiService = inject(ApiService)
 
   personalId = signal<number>(0)
+  incPersonalId = signal<number>(0)
   anio = signal(0)
   mes = signal(0)
   tabIndex = signal<number>(0)
@@ -164,6 +165,8 @@ export class PersonalComponent {
 
     if (this.apiService.isMobile())
       this.angularGrid.gridService.hideColumnByIds([])
+
+    this.angularGrid.dataView.getItemMetadata = this.updateItemMetadata(this.angularGrid.dataView.getItemMetadata)
   }
 
   handleSelectedRowsChanged(e: any): void {
@@ -172,8 +175,14 @@ export class PersonalComponent {
       const PersonalId = this.angularGrid.dataView.getItemByIdx(rowNum)?.PersonalId
       this.personalId.set(PersonalId)
 
+      if (this.angularGrid.dataView.getItemByIdx(rowNum)?.Inconsistencia) {
+        this.incPersonalId.set(PersonalId)
+      }else{
+        this.incPersonalId.set(0)
+      }
     } else {
       this.personalId.set(0)
+      this.incPersonalId.set(0)
     }
   }
 
@@ -262,4 +271,19 @@ export class PersonalComponent {
   async showPasswordDerivated() {
     
   }
+
+  updateItemMetadata(previousItemMetadata: any) {
+    return (rowNumber: number) => {
+      const item = this.angularGrid.dataView.getItem(rowNumber)
+      let meta: any = { cssClasses: '', columns: {} }
+      if (typeof previousItemMetadata === 'object')
+        meta = { columns: {}, ...previousItemMetadata(rowNumber) }
+      
+      if (item?.Inconsistencia == 1)
+        meta.cssClasses = (meta.cssClasses ? meta.cssClasses + ' ' : '') + 'row-error'
+      
+      return meta
+    }
+  }
+
 }

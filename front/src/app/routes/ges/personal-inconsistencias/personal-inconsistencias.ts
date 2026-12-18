@@ -25,7 +25,8 @@ import { CustomLinkComponent } from '../../../shared/custom-link/custom-link.com
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PersonalInconsistenciasComponent {
-  angularGrid!: AngularGridInstance;
+  // angularGrid!: AngularGridInstance;
+  angularGrid = signal<AngularGridInstance | null>(null);
   gridOptions!: GridOption;
   rows: number[] = [];
   detailViewRowCount = 1;
@@ -33,6 +34,7 @@ export class PersonalInconsistenciasComponent {
   anio = input<number>(0)
   mes = input<number>(0)
   reload = input<number>(0)
+  PersonalId = input<number>(0)
 
   listOptions = signal<listOptionsT>({
     filtros: [],
@@ -44,7 +46,7 @@ export class PersonalInconsistenciasComponent {
   columnDefinitions: Column[] = []
   descuentoId = signal<number>(0)
   periodo = input<any>(null)
-  personalId = signal<number>(0)
+  // personalId = signal<number>(0)
 
   private apiService = inject(ApiService)
   private searchService = inject(SearchService)
@@ -77,6 +79,25 @@ export class PersonalInconsistenciasComponent {
     defaultValue: []
   });
 
+  scrollEffect = effect(() => {
+    const personalId = this.PersonalId();
+    const grid = this.angularGrid();
+    const rows = this.gridData.value(); // Mantiene el efecto atento a la carga de datos
+
+    if (!personalId || !grid || !rows.length) return;
+
+    const rowIndex = grid.dataView
+      .getItems()
+      .findIndex(row => row.PersonalId == personalId);
+
+    if (rowIndex === -1) return; // No está entre las filas visibles
+    // console.log('rowIndex: ', rowIndex);
+    
+    grid.slickGrid.scrollRowToTop(rowIndex);
+    grid.gridService.setSelectedRows([rowIndex]);
+    grid.slickGrid.scrollRowIntoView(rowIndex);
+  });
+
 
   async ngOnInit() {
 
@@ -90,23 +111,20 @@ export class PersonalInconsistenciasComponent {
   }
 
   handleSelectedRowsChanged(e: any): void {
-    if (e.detail.args.changedSelectedRows.length == 1) {
-    } else {
-      this.personalId.set(0)
-    }
+    // if (e.detail.args.changedSelectedRows.length == 1) {
+    // } else {
+    //   this.personalId.set(0)
+    // }
   }
 
   async angularGridReady(angularGrid: any) {
-    this.angularGrid = angularGrid.detail
-    this.angularGrid.dataView.onRowsChanged.subscribe((e, arg) => {
-      totalRecords(this.angularGrid, 'ApellidoNombre')
-      // columnTotal('importe', this.angularGrid)
-      // columnTotal('cuotanro', this.angularGrid)
-      // columnTotal('cantcuotas', this.angularGrid)
-      // columnTotal('importetotal', this.angularGrid)
+    this.angularGrid.set(angularGrid.detail)
+    this.angularGrid()!.dataView.onRowsChanged.subscribe((e, arg) => {
+      totalRecords(this.angularGrid()!, 'ApellidoNombre')
+      
     })
     if (this.apiService.isMobile())
-      this.angularGrid.gridService.hideColumnByIds([])
+      this.angularGrid()!.gridService.hideColumnByIds([])
   }
 
   onAddorUpdate(_e: any) {
