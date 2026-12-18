@@ -2831,8 +2831,9 @@ export class ApiService {
     );
   }
 
-  getAtributosEfectos() {
-    return this.http.get<ResponseJSON<any>>(`api/carga-efecto/by-atributos`).pipe(
+  getAtributosByEfecto(EfectoId: number) {
+    if (!EfectoId) return of([]);
+    return this.http.get<ResponseJSON<any>>(`api/carga-efecto/parametros/${EfectoId}`).pipe(
       map((res: { data: any; }) => res.data),
       catchError(() => of([])),
     );

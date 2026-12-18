@@ -37,14 +37,18 @@
           <app-view-responsable [list]="reponsable()" ></app-view-responsable>
         }
       </nz-form-control>
-      <nz-form-control nzSpan="11">
+      <nz-form-control nzSpan="10">
       </nz-form-control>
-      <nz-form-control nzSpan="1">
+      <nz-form-control nzSpan="2">
         <group-button nz-button nz-buttonGroup>
           <button nz-button nzType="default" >
             <span nz-icon nzType="reload" nzTheme="outline" nz-tooltip
               nzTooltipTitle="{{ 'app.icon.reload' | i18n }}"
               (click)="childEfectoTable().gridData.reload()"></span>
+          </button>
+          <button nz-button nzType="default" [routerLink]="['/', 'ges', 'carga-efecto', 'alta']" >
+            <span nz-icon nzType="plus" nzTheme="outline" nz-tooltip
+              nzTooltipTitle="{{ 'app.icon.add' | i18n }}" ></span>
           </button>
         </group-button>
       </nz-form-control>
@@ -56,10 +60,10 @@
             <span nz-icon nzType=""></span>
             <a [routerLink]="['/', 'ges', 'carga-efecto','listado']" >Listado</a>
           </li>
-          <li nz-menu-item nzMatchRouter>
+          <!-- <li nz-menu-item nzMatchRouter>
             <span nz-icon nzType=""></span>
             <a [routerLink]="['/', 'ges', 'carga-efecto','alta']" >Alta</a>
-          </li>
+          </li> -->
         </ul>
       </div>
     </div>
