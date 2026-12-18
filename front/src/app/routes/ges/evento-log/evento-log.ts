@@ -4,7 +4,7 @@ import { AngularGridInstance, AngularUtilService, GridOption, } from 'angular-sl
 import { ExcelExportService } from '@slickgrid-universal/excel-export';
 import { RowDetailViewComponent } from '../../../shared/row-detail-view/row-detail-view.component';
 import { SHARED_IMPORTS, listOptionsT } from '@shared';
-import { ActivatedRoute, Router } from '@angular/router';
+import { totalRecords } from '../../../shared/custom-search/custom-search';
 import { firstValueFrom } from 'rxjs';
 import { SearchService } from '../../../services/search.service';
 import { ApiService } from '../../../services/api.service';
@@ -46,7 +46,7 @@ export class EventoLogComponent {
   private settingsService = inject(SettingsService);
   private angularGrid!: AngularGridInstance;
   private angularUtilService = inject(AngularUtilService);
-  private readonly detailViewRowCount = 1;
+  private readonly detailViewRowCount = 0;
   private excelExportService = new ExcelExportService();
   private notification = inject(NzNotificationService)
 
@@ -66,6 +66,7 @@ export class EventoLogComponent {
     // this.gridOptions.fullWidthRows = true
     this.gridOptions.showFooterRow = true
     this.gridOptions.createFooterRow = true
+    this.gridOptions.selectedCellCssClass = 'fila-seleccionada'
 
     const now = new Date()
     const primerDiaMes = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -85,6 +86,7 @@ export class EventoLogComponent {
 
     this.angularGrid.dataView.onRowsChanged.subscribe((e, arg) => {
       this.angularGrid.slickGrid.invalidate()
+      totalRecords(this.angularGrid)
     })
 
     if (this.apiService.isMobile())
