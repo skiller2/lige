@@ -2536,7 +2536,7 @@ export class EfectoController extends BaseController {
   // Descripción a nivel efecto (sin individual): la misma forma que muestra el buscador de efectos.
   private static readonly BASE_EXPR = `CONCAT(TRIM(efe.EfectoDescripcion), ' (', efe.EfectoAtrDescripcion, ' )')`;
 
-  private async validarEfectoDuplicado(
+  async validarEfectoDuplicado(
     queryRunner: any, efectoId: number, individualId: number | null
   ) {
 

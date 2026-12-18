@@ -125,7 +125,7 @@
     <nz-tab>
       <a nz-tab-link routerLink="/ges/personal/inconsistencia">Inconsistencias</a>
       @defer (when tabIndex() == 5){
-      <app-personal-inconsistencias #incTable></app-personal-inconsistencias>
+      <app-personal-inconsistencias #incTable [PersonalId]="incPersonalId()"></app-personal-inconsistencias>
       }
     </nz-tab>
   </nz-tabs>

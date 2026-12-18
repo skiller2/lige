@@ -52,7 +52,6 @@ export class CargaEfectoFormComponent {
   ObjetivoId = input<number|null>(0);
   isLoading = signal(false)
 
-  private atributosEfectos = signal<any[]>([])
   private apiService = inject(ApiService)
   private searchService = inject(SearchService)
   
@@ -81,26 +80,16 @@ export class CargaEfectoFormComponent {
   readonly valores = toSignal(this.searchService.getValores(), { initialValue: [] });
   readonly unidadesMedida = toSignal(this.searchService.getUnidadesMedida(), { initialValue: [] as UnidadMedida[] });
   
-  async ngOnInit() {
-    try {
-      const result = await firstValueFrom(this.apiService.getAtributosEfectos())
-      this.atributosEfectos.set(JSON.parse(result[0].Parametros))
-    } catch (error) {
-      
-    }
-    
-  }
+  async ngOnInit() {}
   
-  onEfectoBuscadoChange(event: any): void {
+  async onEfectoBuscadoChange(event: any) {
     const efectoId = event?.EfectoId ? Number(event.EfectoId) : null;
     if (!efectoId) return
     this.isLoading.set(true)
 
-    // const efecto = this.atributosEfectos().filter(ae => ae.efectoId == efectoId)
-    // console.log('efecto: ',efecto);
-    const atributosId = this.atributosEfectos().find(ae => ae.efectoId == efectoId)?.atributoIngresoId
+    const atributosId = await firstValueFrom(this.apiService.getAtributosByEfecto(efectoId))
 
-    if (atributosId) {
+    if (atributosId.length) {
       let structuredAtributos: EfectoAtributo[] = []
       for (let index = 0; index < atributosId.length; index++) {
         const newAtributo = structuredClone(this.atributoDefault)

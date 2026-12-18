@@ -359,6 +359,17 @@ const columns: any[] = [
     searchHidden: false,
     hidden: true
   },
+  {
+    name: "Inconsistencia",
+    type: "number",
+    id: "Inconsistencia",
+    field: "Inconsistencia",
+    fieldName: "Inconsistencia",
+    searchType: "number",
+    sortable: true,
+    searchHidden: true,
+    hidden: true
+  },
 ]
 const inconsColumns: any[] = [
   {
@@ -928,6 +939,20 @@ export class PersonalController extends BaseController {
         act.TipoPersonalActaDescripcion,
         per.PersonalSexo,
         nac.NacionalidadDescripcion,
+        CASE
+          WHEN (sitrev.PersonalSituacionRevistaSituacionId IN (2,10) AND act.TipoPersonalActaCodigo NOT IN ('ALT','REI'))
+            OR (sitrev.PersonalSituacionRevistaSituacionId = 3 AND act.TipoPersonalActaCodigo NOT IN ('BAJ','BD') AND sitrev.PersonalSituacionRevistaDesde >= DATEADD(YEAR, -5, GETDATE()))
+            OR (ing.PersonalFechaIngreso > act.ActaFechaActa AND act.TipoPersonalActaCodigo IN ('ALT','REI'))
+            OR (act.TipoPersonalActaCodigo IN ('BAJ','BD') AND sitrev.PersonalSituacionRevistaDesde != act.ActaFechaActa)
+            OR (act.TipoPersonalActaCodigo IN ('BAJ','BD') AND sitrev.PersonalSituacionRevistaSituacionId != 3)
+            OR (act.TipoPersonalActaCodigo IN ('ALT') AND sitrev.PersonalSituacionRevistaSituacionId IN (3,12,15,17,21,27))
+            OR (per.PersonalNroLegajo IS NOT NULL AND act.ActaId IS NULL)
+            OR (per.PersonalNroLegajo IS NULL AND act.ActaId IS NOT NULL)
+            OR (perdom.NexoDomicilioId IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10))
+            OR (rt.PersonalId IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10,12) AND sitrev.PersonalSituacionRevistaDesde <= DATEADD(MONTH, -2, GETDATE()))
+            OR (ing.PersonalFechaIngreso IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10,12)) THEN 1
+          ELSE 0
+        END AS Inconsistencia,
         1
 
       FROM Personal per
@@ -1014,20 +1039,22 @@ LEFT JOIN(
           FROM Personal per ) as peredad on  peredad.PersonalId=per.PersonalId
 
 		LEFT JOIN (Select  (TRIM(dom.DomicilioDomCalle) + ' '+ TRIM(dom.DomicilioDomNro)) domCalleNro, per.PersonalId, 
-								
-								CONCAT_WS(', ', CONCAT_WS(' ',NULLIF(TRIM(dom.DomicilioDomCalle), ''),NULLIF(TRIM(dom.DomicilioDomNro), '')),NULLIF(CONCAT('C', TRIM(dom.DomicilioCodigoPostal)), 'C'),
-								NULLIF(TRIM(bar.BarrioDescripcion), ''),NULLIF(TRIM(loc.LocalidadDescripcion), ''),NULLIF(TRIM(prov.ProvinciaDescripcion), ''),NULLIF(TRIM(pais.PaisDescripcion), '')) AS domCompleto
+              
+        CONCAT_WS(', ', CONCAT_WS(' ',NULLIF(TRIM(dom.DomicilioDomCalle), ''),NULLIF(TRIM(dom.DomicilioDomNro), '')),NULLIF(CONCAT('C', TRIM(dom.DomicilioCodigoPostal)), 'C'),
+        NULLIF(TRIM(bar.BarrioDescripcion), ''),NULLIF(TRIM(loc.LocalidadDescripcion), ''),NULLIF(TRIM(prov.ProvinciaDescripcion), ''),NULLIF(TRIM(pais.PaisDescripcion), '')) AS domCompleto
 
-								, dom.DomicilioCodigoPostal, dom.DomicilioPaisId,dom.DomicilioProvinciaId,dom.DomicilioLocalidadId,dom.DomicilioBarrioId
-                                from Personal per
-                                LEFT JOIN NexoDomicilio nexdom ON nexdom.PersonalId = per.PersonalId AND nexdom.NexoDomicilioActual = 1
-                                LEFT JOIN Domicilio dom ON dom.DomicilioId = nexdom.DomicilioId
-                                LEFT JOIN Pais pais on pais.PaisId=dom.DomicilioPaisId
-                                LEFT JOIN Provincia prov on prov.PaisId=pais.PaisId and prov.ProvinciaId=dom.DomicilioProvinciaId
-                                LEFT JOIN Localidad loc on loc.PaisId=pais.PaisId and loc.ProvinciaId=prov.ProvinciaId  and loc.LocalidadId=dom.DomicilioLocalidadId 
-                                LEFT JOIN Barrio bar on bar.PaisId=pais.PaisId and prov.ProvinciaId=bar.ProvinciaId and loc.LocalidadId=bar.LocalidadId and dom.DomicilioBarrioId=bar.BarrioId
-                                ) AS perdom on perdom.PersonalId=per.PersonalId
-		Left join (
+        , dom.DomicilioCodigoPostal, dom.DomicilioPaisId,dom.DomicilioProvinciaId,dom.DomicilioLocalidadId,dom.DomicilioBarrioId
+        , nexdom.NexoDomicilioId
+      FROM Personal per
+      LEFT JOIN NexoDomicilio nexdom ON nexdom.PersonalId = per.PersonalId AND nexdom.NexoDomicilioActual = 1
+      LEFT JOIN Domicilio dom ON dom.DomicilioId = nexdom.DomicilioId
+      LEFT JOIN Pais pais on pais.PaisId=dom.DomicilioPaisId
+      LEFT JOIN Provincia prov on prov.PaisId=pais.PaisId and prov.ProvinciaId=dom.DomicilioProvinciaId
+      LEFT JOIN Localidad loc on loc.PaisId=pais.PaisId and loc.ProvinciaId=prov.ProvinciaId  and loc.LocalidadId=dom.DomicilioLocalidadId 
+      LEFT JOIN Barrio bar on bar.PaisId=pais.PaisId and prov.ProvinciaId=bar.ProvinciaId and loc.LocalidadId=bar.LocalidadId and dom.DomicilioBarrioId=bar.BarrioId
+    ) AS perdom on perdom.PersonalId=per.PersonalId
+
+		LEFT JOIN (
 					SELECT per.PersonalId, STRING_AGG(CONCAT(TRIM(tipo.TipoAsociadoDescripcion),' - ',TRIM(catper.CategoriaPersonalDescripcion)), ', ') PersonalCategoriaCom, STRING_AGG(CONCAT(tipo.TipoAsociadoId,'/',percat.PersonalCategoriaCategoriaPersonalId),',') CategoriaCod
 					FROM Personal per
 					LEFT JOIN PersonalCategoria percat ON percat.PersonalCategoriaPersonalId = per.PersonalId 
@@ -1038,7 +1065,7 @@ LEFT JOIN(
 					) AS percat on percat.PersonalId= per.PersonalId
 		LEFT JOIN PersonalEmail email on email.PersonalId=per.PersonalId and email.PersonalEmailInactivo=0
     LEFT JOIN BotRegTelefonoPersonal rt ON rt.PersonalId = per.PersonalId
-    left join Nacionalidad nac on nac.NacionalidadId = per.PersonalNacionalidadId
+    LEFT JOIN Nacionalidad nac on nac.NacionalidadId = per.PersonalNacionalidadId
         WHERE (1=1)
         AND (${filterSql})
         ${orderBy}`)
