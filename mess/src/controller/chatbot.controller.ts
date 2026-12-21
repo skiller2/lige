@@ -721,7 +721,9 @@ export class ChatBotController extends BaseController {
                 output = await personalController.genTelCode(chatId)
                 break;
               case 'getPersonaState': {
-                output = await personalController.getPersonaState(telefono)
+                // El modelo no ve el código esperado, solo si hay uno pendiente
+                const { codigo, ...estado } = await personalController.getPersonaState(telefono)
+                output = estado
                 break;
               }
               case 'delTelefonoPersona':
@@ -960,8 +962,10 @@ export class ChatBotController extends BaseController {
 
             if ((output as any)?.documentoUrl) {
               botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: "Archivo enviado exitosamente al usuario", tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true });
-              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.ASSISTANT, content: (output as any).documentoUrl, documentoUrl: (output as any).documentoUrl, agent: botServer.iaHistorial[chatId].agent, fecha: new Date() });
-              await this.addToDocLog((output as any).DocumentoId, telefono, personalId)
+              botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.ASSISTANT, content: (output as any).documentoUrl, documentoUrl: (output as any).documentoUrl, DocumentoId: (output as any).DocumentoId, PersonalId: personalId, fecha: new Date() });
+              // Por WhatsApp la descarga la registra sendPendingIaMessages, después de enviar el archivo
+              if (botServer.iaHistorial[chatId].origen != ChatOrigin.MENSAJERIA)
+                await this.addToDocLog((output as any).DocumentoId, telefono, personalId)
             } else {
               botServer.iaHistorial[chatId].msgs.push({
                 id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.TOOL, content: outputJson, tool_name: tool.function.name, agent: botServer.iaHistorial[chatId].agent, debug: true

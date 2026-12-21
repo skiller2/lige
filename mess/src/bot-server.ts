@@ -346,10 +346,11 @@ export class BotServer {
         // Pedidos de tool o mensajes sin texto: son internos, no se envían
         if (m.tool_calls?.length || !m.content) continue;
         try {
-          // Si es un documento, se manda el archivo
-          if (m.documentoUrl)
-            await this.adapterProvider.sendMessage(chatId, '', { media: m.documentoUrl})
-          else
+          // Si es un documento, se manda el archivo y se registra la descarga
+          if (m.documentoUrl) {
+            await this.adapterProvider.sendMessage(chatId, '', { media: m.documentoUrl })
+            await chatBotController.addToDocLog(m.DocumentoId, chatId, m.PersonalId)
+          } else
             await this.adapterProvider.sendMessage(chatId, m.content, {})
           m.sendIt = true;
         } catch (error) {
