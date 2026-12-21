@@ -1968,27 +1968,10 @@ export class EfectoController extends BaseController {
     }
   }
 
-  // Alta de un efecto individual: parte de un efecto ya existente (elegido en el buscador) y crea
-  // sólo un EfectoEfectoIndividual nuevo (+ sus atributos de ingreso). No toca el Efecto ni sus
-  // EfectoAtributo.
-  async altaEfectoIndividual(req: any, res: Response, next: NextFunction) {
-
-    const queryRunner = await getConnection(res.locals.userName);
-    try {
-      await queryRunner.startTransaction();
-
-      const body = req.body ?? {};
-      const efectoId = Number(body.EfectoId) || null;
-      const individualDescripcion = String(body.EfectoEfectoIndividualDescripcion ?? '').replace(/\s+/g, ' ').trim();
-      const atributos = Array.isArray(body.atributos) ? body.atributos : [];
-
-      const usuario = res.locals.userName;
-      const ip = this.getRemoteAddress(req);
-      const now = new Date();
-
-      await this.validarAltaEfectoIndividualForm(queryRunner, efectoId, individualDescripcion, atributos);
-
-      // EfectoEfectoIndividualId es secuencial por efecto (parte de la PK compuesta): MAX+1 del efecto.
+  async altaEfectoIndividualQuerys(queryRunner:any, efectoId:number, individualDescripcion:string, atributos:any, 
+    now:Date, usuario:string, ip:string
+  ){
+    // EfectoEfectoIndividualId es secuencial por efecto (parte de la PK compuesta): MAX+1 del efecto.
       const maxInd = await queryRunner.query(`
         SELECT ISNULL(MAX(EfectoEfectoIndividualId), 0) AS MaxId
         FROM EfectoEfectoIndividual WHERE EfectoId = @0
@@ -2020,6 +2003,31 @@ export class EfectoController extends BaseController {
           WHERE EfectoId = @0 AND EfectoEfectoIndividualId = @1
         `, [efectoId, individualId, String(completo).substring(0, 250)]);
       }
+
+      return individualId
+  }
+
+  // Alta de un efecto individual: parte de un efecto ya existente (elegido en el buscador) y crea
+  // sólo un EfectoEfectoIndividual nuevo (+ sus atributos de ingreso). No toca el Efecto ni sus
+  // EfectoAtributo.
+  async altaEfectoIndividual(req: any, res: Response, next: NextFunction) {
+
+    const queryRunner = await getConnection(res.locals.userName);
+    try {
+      await queryRunner.startTransaction();
+
+      const body = req.body ?? {};
+      const efectoId = Number(body.EfectoId) || null;
+      const individualDescripcion = String(body.EfectoEfectoIndividualDescripcion ?? '').replace(/\s+/g, ' ').trim();
+      const atributos = Array.isArray(body.atributos) ? body.atributos : [];
+
+      const usuario = res.locals.userName;
+      const ip = this.getRemoteAddress(req);
+      const now = new Date();
+
+      await this.validarAltaEfectoIndividualForm(queryRunner, efectoId, individualDescripcion, atributos);
+
+      const individualId = await this.altaEfectoIndividualQuerys(queryRunner, efectoId, individualDescripcion, atributos, now, usuario, ip)
 
       await this.validarEfectoDuplicado(queryRunner, efectoId, individualId);
 
@@ -2556,7 +2564,8 @@ export class EfectoController extends BaseController {
 
       if (dupIndividual.length)
         throw new ClientException(
-          `Ya existe el efecto #${dupIndividual[0].EfectoId}/${dupIndividual[0].EfectoEfectoIndividualId} con la misma descripción y los mismos atributos: "${String(dupIndividual[0].Descripcion).trim()}".`
+          `Ya existe el efecto #${dupIndividual[0].EfectoId}/${dupIndividual[0].EfectoEfectoIndividualId} con la misma descripción y los mismos atributos: "${String(dupIndividual[0].Descripcion).trim()}".`,
+          {EfectoId: dupIndividual[0].EfectoId, EfectoEfectoIndividualId: dupIndividual[0].EfectoEfectoIndividualId}
         )
     }
 

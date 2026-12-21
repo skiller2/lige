@@ -16,6 +16,10 @@ cargaEfectoRouter.get("/getCargaEfectoObjetivo/:ObjetivoId", [authMiddleware.ver
   cargaEfectoController.getCargaEfectoObjetivo(req, res, next);
 });
 
+// cargaEfectoRouter.get("/getEfectoIndividual", [authMiddleware.verifyToken, authMiddleware.hasAuthObjetivo, authMiddleware.hasGroup(['gLogistica'])], (req, res, next) => {
+//   cargaEfectoController.getEfectoIndividual(req, res, next);
+// });
+
 cargaEfectoRouter.post("/altaIndividual", [authMiddleware.verifyToken, authMiddleware.hasAuthObjetivo, authMiddleware.hasGroup(['gLogistica'])], (req, res, next) => {
   cargaEfectoController.addEfectoIndividual(req, res, next);
 });

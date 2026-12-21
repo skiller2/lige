@@ -3,6 +3,7 @@ import { getConnection } from "../data-source.ts";
 import type { NextFunction, Request, Response } from "express";
 import { filtrosToSql, getOptionsSINO } from "../impuestos-afip/filtros-utils/filtros.ts";
 import { efectoController } from "../controller/controller.module.ts"
+import { movimientoStockController } from "../controller/controller.module.ts"
 import { logger } from "../logger/logger.ts";
 
 const efectoColumns: any[] = [
@@ -94,6 +95,16 @@ export class CargaEfectoController extends BaseController {
     if (!efecto.length)
       fieldErrors.push({ fieldTree: `EfectoId`, kind: 'server', message: `No existe el efecto ${efectoId}.` })
 
+    // Valida los campos obligatorios definidos en AEIND.
+      const list = await queryRunner.query(`
+        SELECT Parametros
+        FROM ParametroGeneral
+        WHERE ParametroGeneralCodigo = 'AEIND'
+      `);
+      let atributoIngresoIds: number[] = list.length
+      ? (JSON.parse(list[0].Parametros).find((ae: any) => ae.efectoId == efectoId)?.atributoIngresoId ?? [])
+      : [];
+      
     // Atributos de ingreso: ambas columnas son NOT NULL y el valor es CHAR(40).
     const atributosVistos = new Set<number>();
     for (const [idx, row] of atributos.entries()) {
@@ -104,7 +115,11 @@ export class CargaEfectoController extends BaseController {
       if (!atributoId) {
         fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoId`, kind: 'server', message: `Atributo #${nro}: debe seleccionar el atributo.` })
         continue;
+      } else if (atributoIngresoIds.length && atributoIngresoIds.includes(atributoId)){ 
+        atributoIngresoIds = atributoIngresoIds.filter(id => {id != atributoId})
       }
+      
+
       if (!valor) {
         fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoValorId`, kind: 'server', message: `Atributo #${nro}: debe ingresar el valor.` })
         continue;
@@ -126,42 +141,82 @@ export class CargaEfectoController extends BaseController {
     //     if (!validos.has(atributoId)) fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoId`, kind: 'server', message: `No existe el atributo de ingreso ${atributoId}.` })
     // }
 
-    if (fieldErrors.length)
+    if (fieldErrors.length){
       throw new ClientException(`Debe solucionar los errores indicados en el formulario`, { fieldErrors })
+    }
+
+    if (atributoIngresoIds.length) {
+      throw new ClientException(`Falta atributos obligatorios`)
+    }
+  
   }
 
   async addEfectoIndividual(req: any, res: Response, next: NextFunction) {
     const EfectoId = req.body.EfectoId;
     const EfectoDescripcion = req.body.EfectoDescripcion;
     const atributos = req.body.atributos;
-    const  ObjetivoId = req.body.ObjetivoId;
+    const ObjetivoId = req.body.ObjetivoId;
     const queryRunner = await getConnection(res.locals.userName);
     try {
       const usuario = res.locals.userName;
       const ip = this.getRemoteAddress(req);
       const now = new Date();
+      let StockId = req.body.StockId; //En Desarrollo
+      let individualId = req.body.individualId; //En Desarrollo
 
-      await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, null)
       await this.validarEfectoIndividualForm(queryRunner, EfectoId, EfectoDescripcion, atributos)
       
-      const maxInd = await queryRunner.query(`
-        SELECT ISNULL(MAX(EfectoEfectoIndividualId), 0) AS MaxId
-        FROM EfectoEfectoIndividual WHERE EfectoId = @0
-      `, [EfectoId]);
-      const individualId = Number(maxInd[0]?.MaxId ?? 0) + 1;
+      if (!individualId) {
+        
+        await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, null)
+        try {
+          await queryRunner.startTransaction();
 
-      // insertados los atributos.
-      await queryRunner.query(`
-        INSERT INTO EfectoEfectoIndividual
-          (EfectoEfectoIndividualId, EfectoId, EfectoEfectoIndividualDescripcion, EfectoEfectoIndividualSuDescripcion,
-           EfectoEfectoIndividualAtributoIngresoUltNro,
-           AudFechaIng, AudUsuarioIng, AudIpIng, AudFechaMod, AudUsuarioMod, AudIpMod)
-        VALUES (@0, @1, @2, @3, @4, @5, @6, @7, @5, @6, @7)
-      `, [individualId, EfectoId, EfectoDescripcion, EfectoDescripcion, 0, now, usuario, ip]);
+          individualId = await efectoController.altaEfectoIndividualQuerys(queryRunner, EfectoId, EfectoDescripcion, atributos, now, usuario, ip)
+          await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, individualId);
+
+          await queryRunner.commitTransaction();
+        } catch (error:any) {
+          individualId = (error.extended?.EfectoEfectoIndividualId) | 0
+          await this.rollbackTransaction(queryRunner);
+          throw new ClientException('DEBUG.')
+        }
+        
+      }
+
+      const efectos = [{StockId: (StockId? StockId : 102), EfectoId:EfectoId, EfectoIndividualId:individualId, Cantidad:0, Usado:0}]
+      const movimientoCodigo = await movimientoStockController.insertMovimiento(queryRunner, req, res, null, null, ObjetivoId, null, '', now, efectos, null, null, !StockId, now, usuario, ip);
+
+      if (StockId) {
+        // Impacto en Stock: resta el origen, suma el destino (el intermediario si existe)
+        await movimientoStockController.aplicarMovimientoStock(queryRunner, req, res, null, null, ObjetivoId, null, efectos, null, null, !StockId, now, usuario, ip);
+      }
 
       
       
       this.jsonRes({}, res);
+    } catch (error) {
+      await this.rollbackTransaction(queryRunner);
+      return next(error);
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async getEfectoIndividual(req: any, res: Response, next: NextFunction) {
+    const EfectoId = req.body.EfectoId;
+    const AtributoId = req.body.AtributoId;
+    const ValorId = req.body.ValorId;
+    const queryRunner = await getConnection(res.locals.userName);
+    try {
+      const list = await queryRunner.query(`
+        SELECT ea.EfectoAtributoId, eai.EfectoEfectoIndividualId
+        FROM EfectoAtributo ea
+        LEFT JOIN EfectoEfectoIndividualAtributoIngreso eai ON aei.EfectoAtributoAtributoIngresoId = ea.EfectoAtributoId
+        WHERE ea.EfectoId = @0 AND ea.EfectoAtributoAtributoIngresoId = @1 AND ea.EfectoAtributoIngresoValor = @2
+      `,[EfectoId, AtributoId, ValorId]);
+      
+      this.jsonRes(list, res);
     } catch (error) {
       return next(error);
     } finally {

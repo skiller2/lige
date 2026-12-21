@@ -82,7 +82,7 @@ export class CargaEfectoFormComponent {
   
   async ngOnInit() {}
   
-  async onEfectoBuscadoChange(event: any) {
+  async onEfectoChange(event: any) {
     const efectoId = event?.EfectoId ? Number(event.EfectoId) : null;
     if (!efectoId) return
     this.isLoading.set(true)
@@ -109,6 +109,19 @@ export class CargaEfectoFormComponent {
     
     this.isLoading.set(false)
   }
+
+  /// Escuche el 1° Atributo
+  onChangeEfectoIndividual = effect(async () => {
+    const valorId = this.efecto().atributos[0]?.EfectoAtributoValorId
+    
+    if (!valorId) return
+    this.isLoading.set(true)
+
+    console.log('valorId: ', valorId);
+    // const atributosId = await firstValueFrom(this.apiService.getEfectoIndividualByValorId(valorId))
+
+    this.isLoading.set(false)
+  })
 
   addAtributo(e?: MouseEvent): void {
     e?.preventDefault();

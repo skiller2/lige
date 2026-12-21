@@ -771,7 +771,7 @@ export class MovimientoStockController extends BaseController {
   }
 
   /** INSERT en MovimientoStock + MovimientoStockDetalle. Devuelve el MovimientoStockCodigo generado. */
-  private async insertMovimiento(
+  async insertMovimiento(
     queryRunner: any, req: any, res: any,
     depositoId: number | null,
     personalId: number | null,
@@ -881,7 +881,7 @@ export class MovimientoStockController extends BaseController {
     return movimientoCodigo;
   }
 
-  private async aplicarMovimientoStock(
+  async aplicarMovimientoStock(
     queryRunner: any, req: any, res: any,
     depositoId: number | null, personalId: number | null, objetivoId: number | null, proveedorId: number | null,
     efectos: any[],

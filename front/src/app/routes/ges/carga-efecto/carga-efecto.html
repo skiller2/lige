@@ -46,7 +46,8 @@
               nzTooltipTitle="{{ 'app.icon.reload' | i18n }}"
               (click)="childEfectoTable().gridData.reload()"></span>
           </button>
-          <button nz-button nzType="default" [routerLink]="['/', 'ges', 'carga-efecto', 'alta']" >
+          <button nz-button nzType="default" [disabled]="!ObjetivoId()" 
+            [routerLink]="['/', 'ges', 'carga-efecto', 'alta']" >
             <span nz-icon nzType="plus" nzTheme="outline" nz-tooltip
               nzTooltipTitle="{{ 'app.icon.add' | i18n }}" ></span>
           </button>
