@@ -23,7 +23,7 @@ export class NovedadController extends BaseController {
     const mes = Fecha.getMonth() + 1
     const responsables = await ObjetivoController.getObjetivoResponsables(anio, mes, ClienteId, ClienteElementoDependienteId)
     const supervisor = responsables.find(r => r.ord == 3)
-    const msg = `Se a registrado una novedad en el objetivo ${(novedad.ClienteId && novedad.ClienteElementoDependienteId) ? (novedad.ClienteId + '/' + novedad.ClienteElementoDependienteId) : 's/d'} ${novedad.DesObjetivo ?? ''}`
+    const msg = `Se ha registrado una novedad en el objetivo ${(novedad.ClienteId && novedad.ClienteElementoDependienteId) ? (novedad.ClienteId + '/' + novedad.ClienteElementoDependienteId) : 's/d'} ${novedad.DesObjetivo ?? ''}`
 
     // En prueba el aviso va al PersonalId de PERSONALID_TEST
     const PersonalId = process.env.PERSONALID_TEST ? Number(process.env.PERSONALID_TEST) : supervisor?.GrupoActividadId
@@ -222,7 +222,6 @@ export class NovedadController extends BaseController {
           , tip.DocumentoTipoDescripcionDenominadorDocumento, doc.DocumentoDenominadorDocumento, doc.DocumentoNombreArchivo
         FROM Documento doc
         JOIN DocumentoTipo tip ON tip.DocumentoTipoCodigo = doc.DocumentoTipoCodigo
-        LEFT JOIN DocumentoDescargaLog dl ON dl.DocumentoId = doc.DocumentoId
         JOIN DocumentoRelaciones dr ON dr.DocumentoId = doc.DocumentoId AND dr.NovedadCodigo IN (@0)
         `, [NovedadCodigo])
     } finally {
