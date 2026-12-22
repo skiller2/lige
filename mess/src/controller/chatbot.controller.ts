@@ -10,9 +10,6 @@ import { ChatOrigin } from "./chat.origin.enum.ts";
 import { ChatRole } from "./chat.role.enum.ts";
 import type { QueryRunner } from "typeorm";
 
-// Funciones que cambian el registro del teléfono en WhatsApp: la PWA lo necesita para el ingreso y no las usa
-const FUNCIONES_REGISTRO_BOT = ['genTelCode', 'validarCodigo', 'removeCode', 'delTelefonoPersona']
-
 // Texto que acompaña al botón del documento en la PWA
 const MENSAJE_PWA_DOCUMENTO = 'Te envío el documento. Tocalo para descargarlo.'
 
@@ -386,7 +383,7 @@ export class ChatBotController extends BaseController {
   }
 
 
-  async getChatBotAgent(queryRunner: QueryRunner, ChatBotPromptCodigo: string) {
+  async getChatBotAgent(queryRunner: QueryRunner, ChatBotPromptCodigo: string, origen: ChatOrigin) {
     const rows = await queryRunner.query(
       `SELECT ChatBotPromptCodigo, Prompt, Tipo, IaTools, BasePrompt FROM ChatBotPrompt WHERE ChatBotPromptCodigo = @0 and Activo=1`,
       [ChatBotPromptCodigo]
@@ -412,6 +409,8 @@ export class ChatBotController extends BaseController {
     // Fecha y hora actual para que la IA calcule fechas relativas y períodos
     const fechaActual = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' })
     rows[0].Prompt = `${rows[0].Prompt}\n\n[FECHA Y HORA ACTUAL]\n${fechaActual} (hora de Argentina)`
+    // Desde dónde escribe la persona (MENSAJERIA, WEB o PWA): el prompt indica qué no hacer en cada caso
+    rows[0].Prompt = `${rows[0].Prompt}\n\n[ORIGEN DE LA CONVERSACIÓN]\n${origen}`
     return { ChatBotPromptCodigo: rows[0].ChatBotPromptCodigo, Prompt: rows[0].Prompt, IaTools: rows[0].IaTools }
   }
 
@@ -436,22 +435,30 @@ export class ChatBotController extends BaseController {
   // Personas de la PWA con un mensaje en proceso: se atiende uno por vez
   private procesandoPwa = new Set<number>()
 
+  private chatIdPwa(PersonalId: number) {
+    return `${PREFIJO_CHAT_PWA}${PersonalId}`
+  }
+
+  // Marca a la persona como atendida y devuelve su teléfono. Quien la llama la desmarca en su finally
+  private async tomarTurnoPwa(PersonalId: number): Promise<string> {
+    // Antes del control: entre el control y la marca no puede haber un await
+    const telefono = await this.telefonoPwa(PersonalId)
+    if (this.procesandoPwa.has(PersonalId))
+      throw new ClientException('Todavía estamos respondiendo tu mensaje anterior. Esperá unos segundos.')
+    this.procesandoPwa.add(PersonalId)
+    return telefono
+  }
+
   // Mensaje de la PWA de asociados: la persona sale de la sesión y su conversación es aparte de la de WhatsApp.
   // Devuelve solo las respuestas para la persona; el detalle de los errores queda en la consola.
   // oculto: mensaje que manda la app y no escribió la persona; no se muestra al recuperar la conversación
   async chatAgentPwa(PersonalId: number, message: string, data: any, oculto = false) {
-    // Antes del control del lock: entre el control y la marca no puede haber un await
-    await this.telefonoPwa(PersonalId)
-    if (this.procesandoPwa.has(PersonalId))
-      throw new ClientException('Todavía estamos respondiendo tu mensaje anterior. Esperá unos segundos.')
-
-    const chatId = `${PREFIJO_CHAT_PWA}${PersonalId}`
+    const telefono = await this.tomarTurnoPwa(PersonalId)
+    const chatId = this.chatIdPwa(PersonalId)
     const anterior = botServer.iaHistorial[chatId]
     const desde = anterior && !anterior.finished ? anterior.msgs.length : 0
-
-    this.procesandoPwa.add(PersonalId)
     try {
-      await this.chatAgentProcess(chatId, message, data, ChatOrigin.PWA, PersonalId)
+      await this.chatAgentProcess(chatId, message, data, ChatOrigin.PWA, PersonalId, telefono)
     } catch (error) {
       console.error(`[IA][${chatId}] No se pudo responder: ${error?.message}`)
       const historial = botServer.iaHistorial[chatId]
@@ -483,12 +490,12 @@ export class ChatBotController extends BaseController {
 
   // Conversación en curso de la PWA, para volver a mostrarla al abrir la app
   getConversacionPwa(PersonalId: number) {
-    const chatId = `${PREFIJO_CHAT_PWA}${PersonalId}`
+    const chatId = this.chatIdPwa(PersonalId)
     return botServer.iaHistorial[chatId]?.finished ? [] : this.mensajesPwa(chatId, 0)
   }
 
   borrarConversacionPwa(PersonalId: number) {
-    delete botServer.iaHistorial[`${PREFIJO_CHAT_PWA}${PersonalId}`]
+    delete botServer.iaHistorial[this.chatIdPwa(PersonalId)]
   }
 
   // Las funciones del asistente identifican a la persona por el teléfono registrado en el bot
@@ -566,44 +573,37 @@ export class ChatBotController extends BaseController {
     if (!this.existeOperacionPwa(id))
       throw new ClientException('Esa operación no está disponible.')
 
-    // Antes del control del lock: entre el control y la marca no puede haber un await
-    const telefono = await this.telefonoPwa(PersonalId)
-    if (this.procesandoPwa.has(PersonalId))
-      throw new ClientException('Todavía estamos respondiendo tu mensaje anterior. Esperá unos segundos.')
-    this.procesandoPwa.add(PersonalId)
-
-    const chatId = `${PREFIJO_CHAT_PWA}${PersonalId}`
+    const telefono = await this.tomarTurnoPwa(PersonalId)
+    const chatId = this.chatIdPwa(PersonalId)
     const usuario = 'anon'
+    let queryRunner: QueryRunner | undefined
     try {
-      const queryRunner = await dbServer.connection(usuario)
-      try {
-        // Todo lo que puede fallar va antes de tocar el historial: si falla no queda nada a medias
-        let respuesta: RespuestaOperacion
-        try {
-          respuesta = await this.operacionesPwa[id](PersonalId, telefono, queryRunner)
-          // Cada documento entregado se registra, igual que los que manda la IA
-          for (const doc of respuesta.documentos ?? [])
-            await this.addToDocLog(doc.DocumentoId, telefono, PersonalId)
-          await this.iniciarHistorial(chatId, ChatOrigin.PWA, PersonalId, queryRunner)
-        } catch (error) {
-          console.error(`[IA][${chatId}] La operación ${id} falló: ${error?.message}`, error?.extended ?? '')
-          throw new ClientException(MENSAJE_PWA_OPERACION)
-        }
+      queryRunner = await dbServer.connection(usuario)
+      const respuesta: RespuestaOperacion = await this.operacionesPwa[id](PersonalId, telefono, queryRunner)
+      // Cada documento entregado se registra, igual que los que manda la IA
+      for (const doc of respuesta.documentos ?? [])
+        await this.addToDocLog(doc.DocumentoId, telefono, PersonalId)
 
-        const historial = botServer.iaHistorial[chatId]
-        const desde = historial.msgs.length
-        const agregar = (mensaje: any) => historial.msgs.push({ id: historial.msgs.length, agent: historial.agent, debug: false, fecha: new Date(), ...mensaje })
-        agregar({ role: ChatRole.USER, content: texto })
-        agregar({ role: ChatRole.ASSISTANT, content: respuesta.texto })
+      // Pedido y respuesta quedan en la conversación en curso para que la IA los tenga en cuenta
+      const mensajes = [
+        { role: ChatRole.USER, content: texto },
+        { role: ChatRole.ASSISTANT, content: respuesta.texto },
         // Cada documento, como los que manda la IA: un mensaje con documentoUrl
-        for (const doc of respuesta.documentos ?? [])
-          agregar({ role: ChatRole.ASSISTANT, content: doc.documentoUrl, documentoUrl: doc.documentoUrl })
+        ...(respuesta.documentos ?? []).map(doc => ({ role: ChatRole.ASSISTANT, content: doc.documentoUrl, documentoUrl: doc.documentoUrl }))
+      ]
+      const historial = botServer.iaHistorial[chatId]
+      // Sin conversación en memoria (por ejemplo, mess se reinició) se responde igual, sin guardarla
+      if (historial) {
+        for (const mensaje of mensajes)
+          historial.msgs.push({ id: historial.msgs.length, agent: historial.agent, debug: false, fecha: new Date(), ...mensaje })
         historial.timestamp = Date.now()
-        return this.mensajesPwa(chatId, desde).filter(m => m.role === ChatRole.ASSISTANT)
-      } finally {
-        await queryRunner.release()
       }
+      return mensajes.filter(m => m.role === ChatRole.ASSISTANT).map(m => this.mensajePwa(m))
+    } catch (error) {
+      console.error(`[IA][${chatId}] La operación ${id} falló: ${error?.message}`, error?.extended ?? '')
+      throw new ClientException(MENSAJE_PWA_OPERACION)
     } finally {
+      await queryRunner?.release()
       this.procesandoPwa.delete(PersonalId)
     }
   }
@@ -621,20 +621,22 @@ export class ChatBotController extends BaseController {
     const msgs = botServer.iaHistorial[chatId]?.msgs.slice(desde) ?? []
     return msgs
       .filter(m => m.content && !m.debug && (m.role === ChatRole.USER || (m.role === ChatRole.ASSISTANT && !m.tool_calls?.length)))
-      .map(m => {
-        // El documento llega como un mensaje con documentoUrl: en la PWA se muestra como un botón
-        const url: string = m.documentoUrl
-        return {
-          role: m.role,
-          content: url ? MENSAJE_PWA_DOCUMENTO : m.content,
-          fecha: m.fecha ?? null,
-          documentos: url ? [{
-            nombre: url.substring(url.lastIndexOf('/') + 1),
-            // Ruta dentro de la API: URL_API puede no ser accesible desde el teléfono de la persona
-            ruta: encodeURI(url.replace(this.apiPath, ''))
-          }] : []
-        }
-      })
+      .map(m => this.mensajePwa(m))
+  }
+
+  private mensajePwa(m: any) {
+    // El documento llega como un mensaje con documentoUrl: en la PWA se muestra como un botón
+    const url: string = m.documentoUrl
+    return {
+      role: m.role,
+      content: url ? MENSAJE_PWA_DOCUMENTO : m.content,
+      fecha: m.fecha ?? null,
+      documentos: url ? [{
+        nombre: url.substring(url.lastIndexOf('/') + 1),
+        // Ruta dentro de la API: URL_API puede no ser accesible desde el teléfono de la persona
+        ruta: encodeURI(url.replace(this.apiPath, ''))
+      }] : []
+    }
   }
 
   // Sesión nueva o vencida por inactividad: arranca de cero en AUTH. En la PWA la persona ya está
@@ -645,13 +647,13 @@ export class ChatBotController extends BaseController {
     let agenteInicial = 'AUTH'
     if (origen === ChatOrigin.PWA)
       agenteInicial = (await personalController.getDocsPendDescarga(PersonalIdSesion)).length ? 'DOC' : 'INFO'
-    const agent: any = await this.getChatBotAgent(queryRunner, agenteInicial)
+    const agent: any = await this.getChatBotAgent(queryRunner, agenteInicial, origen)
     botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', origen, debug: true }
     botServer.iaHistorial[chatId].msgs.push({ id: 0, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
   }
 
-  // PersonalIdSesion: solo para la PWA, donde el chatId no es un teléfono
-  async chatAgentProcess(chatId: string, message: string, data: any, origen: ChatOrigin, PersonalIdSesion?: number) {
+  // PersonalIdSesion y telefonoSesion: solo para la PWA, donde el chatId no es un teléfono
+  async chatAgentProcess(chatId: string, message: string, data: any, origen: ChatOrigin, PersonalIdSesion?: number, telefonoSesion?: string) {
     let recall = false
     let vuelta = 0
     const usuario = ""
@@ -675,13 +677,7 @@ export class ChatBotController extends BaseController {
       //        botServer.iaHistorial[chatId].ubicacion = { latitud, longitud, fecha: new Date() }
 
       // Las funciones identifican a la persona por teléfono: en la PWA es el que tiene registrado en el bot
-      let telefono = chatId
-      if (origen === ChatOrigin.PWA) {
-        const registro = await queryRunner.query(`SELECT Telefono FROM BotRegTelefonoPersonal WHERE PersonalId = @0`, [PersonalIdSesion])
-        if (!registro.length)
-          throw new ClientException('No tenés un teléfono registrado en el bot de Lince.')
-        telefono = registro[0].Telefono
-      }
+      const telefono = telefonoSesion ?? chatId
 
       const now = new Date()
 
@@ -712,11 +708,7 @@ export class ChatBotController extends BaseController {
             console.log(`[IA][${chatId}] Tool call: ${tool.function.name}(${JSON.stringify(tool.function.arguments)})`)
             let output = {}
 
-            const noDisponible = origen === ChatOrigin.PWA && FUNCIONES_REGISTRO_BOT.includes(tool.function.name)
-            switch (noDisponible ? 'noDisponible' : tool.function.name) {
-              case 'noDisponible':
-                output = { Error: 'NO_DISPONIBLE', mensaje: 'No se hizo ningún cambio. En la aplicación el teléfono se desvincula con el botón Salir.' }
-                break;
+            switch (tool.function.name) {
               case 'genTelCode':
                 output = await personalController.genTelCode(chatId)
                 break;
@@ -918,26 +910,15 @@ export class ChatBotController extends BaseController {
                 break;
               case 'getAgentes':
                 output = await queryRunner.query(`Select ChatBotPromptCodigo,Descripcion from ChatBotPrompt where BasePrompt = 0 AND Activo=1`)
-                // En la PWA la identidad ya se verificó al ingresar
-                if (origen === ChatOrigin.PWA)
-                  output = (output as any[]).filter(a => a.ChatBotPromptCodigo !== 'AUTH')
                 break;
               case 'transferirAgente':
                 // Solo se deriva con el acceso verificado por el backend
                 if (!stateRes.activo || !stateRes.identificadorVinculado || stateRes.codigo) {
-                  output = origen === ChatOrigin.PWA
-                    ? { Error: 'No se puede derivar: la persona tiene que terminar el registro de su teléfono con el bot de Lince por WhatsApp.' }
-                    : { Error: 'No se puede derivar: el acceso de la persona no está verificado. Completá la verificación antes de derivar.' }
+                  output = { Error: 'No se puede derivar: el acceso de la persona no está verificado. Completá la verificación antes de derivar.' }
                   break;
                 }
-                const agenteDestino = String(args.agentId ?? '').trim().toUpperCase()
-                if (origen === ChatOrigin.PWA && agenteDestino === 'AUTH') {
-                  output = { Error: 'No se puede derivar: la identidad ya está verificada. Elegí otro agente.' }
-                  break;
-                }
-                // Al salir de AUTH no deben quedar documentos pendientes de descarga. En la PWA, que no pasa
-                // por AUTH, mientras queden solo se deriva a DOC para descargarlos
-                if (origen === ChatOrigin.PWA ? agenteDestino !== 'DOC' : botServer.iaHistorial[chatId].agent === 'AUTH') {
+                // Al salir de AUTH no deben quedar documentos pendientes de descarga
+                if (botServer.iaHistorial[chatId].agent === 'AUTH') {
                   const docsPend = await personalController.getDocsPendDescarga(personalId)
                   if (docsPend.length) {
                     output = { Error: 'No se puede derivar: la persona tiene documentos pendientes de descarga. Ofrecé descargarlos antes de derivar.' }
@@ -947,7 +928,7 @@ export class ChatBotController extends BaseController {
 
                 //console.log(botServer.iaHistorial[chatId])
 
-                output = await this.getChatBotAgent(queryRunner, args.agentId)
+                output = await this.getChatBotAgent(queryRunner, args.agentId, origen)
 
 
                 break;
