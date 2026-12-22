@@ -926,7 +926,8 @@ export class ChatBotController extends BaseController {
                 output = await asistenciaController.getResultadoVerificacion(personalId, botServer.iaHistorial[chatId]?.verificacionFacial)
                 break;
               case 'getAgentes':
-                output = await queryRunner.query(`Select ChatBotPromptCodigo, Tipo, Descripcion from ChatBotPrompt where BasePrompt = 0 AND Activo=1`)
+                // AUTH no se ofrece: cada sesión arranca ahí y no se deriva a él
+                output = await queryRunner.query(`Select ChatBotPromptCodigo, Tipo, Descripcion from ChatBotPrompt where BasePrompt = 0 AND Activo=1 AND ChatBotPromptCodigo <> 'AUTH'`)
                 break;
               case 'transferirAgente':
                 // Solo se deriva con el acceso verificado por el backend
