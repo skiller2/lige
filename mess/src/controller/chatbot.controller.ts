@@ -639,19 +639,6 @@ export class ChatBotController extends BaseController {
     }
   }
 
-  // Sesión nueva o vencida por inactividad: arranca de cero en AUTH. En la PWA la persona ya está
-  // identificada: arranca en INFO, o en DOC si tiene documentos pendientes de descarga
-  private async iniciarHistorial(chatId: string, origen: ChatOrigin, PersonalIdSesion: number | undefined, queryRunner: QueryRunner) {
-    if (botServer.iaHistorial[chatId]?.msgs?.length && !botServer.iaHistorial[chatId]?.finished)
-      return
-    let agenteInicial = 'AUTH'
-    if (origen === ChatOrigin.PWA)
-      agenteInicial = (await personalController.getDocsPendDescarga(PersonalIdSesion)).length ? 'DOC' : 'INFO'
-    const agent: any = await this.getChatBotAgent(queryRunner, agenteInicial, origen)
-    botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', origen, debug: true }
-    botServer.iaHistorial[chatId].msgs.push({ id: 0, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
-  }
-
   // PersonalIdSesion y telefonoSesion: solo para la PWA, donde el chatId no es un teléfono
   async chatAgentProcess(chatId: string, message: string, data: any, origen: ChatOrigin, PersonalIdSesion?: number, telefonoSesion?: string) {
     let recall = false
@@ -668,7 +655,13 @@ export class ChatBotController extends BaseController {
         throw new Error('El ID de chat es obligatorio (telefono o identificador de sesión)')
 
 
-      await this.iniciarHistorial(chatId, origen, PersonalIdSesion, queryRunner)
+      // Sesión nueva o vencida por inactividad
+      if (!botServer.iaHistorial[chatId]?.msgs?.length || botServer.iaHistorial[chatId]?.finished) {
+        const agent = await this.getChatBotAgent(queryRunner, 'AUTH', origen)
+        botServer.iaHistorial[chatId] = { msgs: [], tools: agent?.IaTools ? JSON.parse(agent.IaTools) : [], prompt: agent?.Prompt ?? '', agent: agent?.ChatBotPromptCodigo ?? '', origen, debug: true }
+        botServer.iaHistorial[chatId].msgs.push({ id: 0, role: ChatRole.SYSTEM, content: botServer.iaHistorial[chatId].prompt, sendIt: false, agent: agent?.ChatBotPromptCodigo ?? '', debug: true });
+
+      }
       botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.USER, content: message, agent: botServer.iaHistorial[chatId].agent, data, debug: false, fecha: new Date() });
       botServer.iaHistorial[chatId].timestamp = Date.now()
 
@@ -700,7 +693,7 @@ export class ChatBotController extends BaseController {
 
         if (responseIA.message.tool_calls && responseIA.message.tool_calls.length > 0) {
 
-          const stateRes = await personalController.getPersonaState(telefono);
+          const stateRes = await personalController.getPersonaState(telefono, origen);
           const personalId = PersonalIdSesion ?? stateRes.stateData?.personalId;
 
           for (const tool of responseIA.message.tool_calls) {
@@ -713,9 +706,8 @@ export class ChatBotController extends BaseController {
                 output = await personalController.genTelCode(chatId)
                 break;
               case 'getPersonaState': {
-                // El modelo no ve el código esperado, solo si hay uno pendiente
-                const { codigo, ...estado } = await personalController.getPersonaState(telefono)
-                output = estado
+                // TODO: El modelo no ve el código esperado, solo si hay uno pendiente
+                output = await personalController.getPersonaState(telefono, origen)
                 break;
               }
               case 'delTelefonoPersona':
@@ -815,7 +807,7 @@ export class ChatBotController extends BaseController {
                 if (!docPropio.length) {
                   throw new ClientException('DOCUMENTO_NO_AUTORIZADO', 'El documento solicitado no corresponde a la persona.')
                 }
-                  output = await this.getURLDocumentoNew(args.DocumentoId, queryRunner)
+                output = await this.getURLDocumentoNew(args.DocumentoId, queryRunner)
                 break;
               case 'getBackupNovedad':
                 output = await novedadController.getBackupNovedad(personalId)
@@ -979,7 +971,7 @@ export class ChatBotController extends BaseController {
         throw new ClientException(mensaje)
       botServer.iaHistorial[chatId].msgs.push({ id: botServer.iaHistorial[chatId].msgs.length, role: ChatRole.SYSTEM, content: mensaje, agent: botServer.iaHistorial[chatId].agent, debug: true });
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
-      throw new ClientException(mensaje, nuevos)     
+      throw new ClientException(mensaje, nuevos)
     } finally {
       await queryRunner.release()
     }

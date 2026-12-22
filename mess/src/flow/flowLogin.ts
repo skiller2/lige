@@ -6,6 +6,7 @@ import { botServer } from '../index.ts';
 import flowRemoveTel from './flowRemoveTel.ts';
 import { flowDescargaDocs } from './flowDescargaDocs.ts';
 import { Utils } from '../controller/util.ts';
+import { ChatOrigin } from '../controller/chat.origin.enum.ts';
 
 const delay = chatBotController.getDelay()
 const linkVigenciaHs = (process.env.LINK_VIGENCIA) ? Number(process.env.LINK_VIGENCIA) : 3
@@ -44,7 +45,7 @@ export const flowValidateCode = addKeyword(utils.setEvent("REGISTRO_FINAL"))
             reset(ctx, gotoFlow, botServer.globalTimeOutMs)
             const telefono = (process.env.CHAT_ID_TEST)? process.env.CHAT_ID_TEST: ctx.from
 
-            const { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, codigo } = await personalController.getPersonaState(telefono)
+            const { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, codigo } = await personalController.getPersonaState(telefono, ChatOrigin.MENSAJERIA)
             await state.update(stateData)
 
             const data = state.getMyState()
@@ -123,7 +124,7 @@ export const flowLogin = addKeyword(EVENTS.WELCOME)
         const telefono = (process.env.CHAT_ID_TEST)? process.env.CHAT_ID_TEST: ctx.from
         await flowDynamic(`🙌 Bienvenido al área de consultas de la Cooperativa Lince Seguridad.`, { delay: delay })
 
-        const { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, codigo } = await personalController.getPersonaState(telefono)
+        const { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, codigo } = await personalController.getPersonaState(telefono, ChatOrigin.MENSAJERIA)
         await state.update(stateData)
         currState = state.getMyState()
 

@@ -199,8 +199,21 @@ export class PersonalController extends BaseController {
   
   */
 
-  async getPersonaState(telefono: string) {
-    const res = await this.getPersonalQuery(telefono, 0)
+  async getPersonaState(telefono: string, origen: ChatOrigin) {
+    let res
+    switch (origen) {         
+      case ChatOrigin.MENSAJERIA:
+      case ChatOrigin.WEB:
+            res = await this.getPersonalQuery(telefono, 0)
+            break;
+      case ChatOrigin.PWA:
+        throw new ClientException('pendiente')
+        break;
+      default:
+        throw new ClientException(`Origen de chat no soportado: ${origen}`)
+
+    }
+
     let activo = false
     let PersonalSituacionRevistaSituacionId = 0
     let stateData: any = {}

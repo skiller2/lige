@@ -8,6 +8,7 @@ import { ObjetivoController } from '../controller/objetivo.controller.ts';
 import { existsSync, mkdirSync } from "node:fs";
 import { FileUploadController } from '../controller/file-upload.controller.ts';
 import { Utils } from '../controller/util.ts';
+import { ChatOrigin } from '../controller/chat.origin.enum.ts';
 
 const delay = chatBotController.getDelay()
 const apiPath = (process.env.URL_API) ? process.env.URL_API : "http://localhost:4000/mess/api"
@@ -721,7 +722,7 @@ export const flowProactivoNovedad = addKeyword(utils.setEvent("CONSULTA_NOVEDADE
 
         const telefono = ctx.from
 
-        const { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, codigo } = await personalController.getPersonaState(telefono)
+        const { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, codigo } = await personalController.getPersonaState(telefono, ChatOrigin.MENSAJERIA)
         await state.update(stateData)
 
         if (!activo)

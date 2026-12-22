@@ -614,7 +614,7 @@ export class AsistenciaController extends BaseController {
     try {
       const { chatId, verificacion } = this.getVerificacionPorEncTelNro(encTelNro)
       const { intentosVerificacionFacial } = await this.getParametrosAsistencia(queryRunner)
-      const estadoPersona = await personalController.getPersonaState(chatId)
+      const estadoPersona = await personalController.getPersonaState(chatId, ChatOrigin.MENSAJERIA)
       if (!estadoPersona.stateData?.personalId)
         throw new ClientException('No se pudo identificar a la persona del enlace')
 
