@@ -42,7 +42,8 @@
       <nz-form-label [nzXs]="24" [nzSm]="24" [nzMd]="3">Atributo</nz-form-label>
       <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="8">
         <app-atributo-search [atributos]="atributos()" 
-          [formField]="control.EfectoAtributoAtributoId" />
+          [formField]="control.EfectoAtributoAtributoId"
+          (valueExtendedChange)="onAtributoChange(i)" />
       </nz-form-control>
       <nz-form-label [nzXs]="24" [nzSm]="24" [nzMd]="3">Valor</nz-form-label>
       <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="8">
@@ -74,6 +75,11 @@
         [disabled]="formEfecto().submitting() || formEfecto().dirty()==false || formEfecto().valid()==false || !ObjetivoId()">
         {{ 'app.btn.save' | i18n }}
       </button>
+      @if(formEfecto().dirty()) {
+        <button nzType="default" nz-button type="button" (click)="clearForm()">
+          {{ 'app.btn.clear.form' | i18n }}
+        </button>
+      }
     </nz-form-control>
   </nz-form-item>
   }

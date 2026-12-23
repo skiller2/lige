@@ -23,6 +23,7 @@ import { ValorSearchComponent } from '../../../../shared/valor-search/valor-sear
 
 interface Efecto {
   EfectoId: number | null;
+  EfectoAtributoId: number;
   EfectoDescripcion: string;
   atributos: EfectoAtributo[];
 }
@@ -51,12 +52,14 @@ export class CargaEfectoFormComponent {
   crudAccion = input<string>('');
   ObjetivoId = input<number|null>(0);
   isLoading = signal(false)
+  StockId = signal<number>(0)
 
   private apiService = inject(ApiService)
   private searchService = inject(SearchService)
   
   private readonly efectoDefault:Efecto = {
     EfectoId: NaN,
+    EfectoAtributoId: NaN,
     EfectoDescripcion: "",
     atributos: []
   }
@@ -110,16 +113,45 @@ export class CargaEfectoFormComponent {
     this.isLoading.set(false)
   }
 
-  /// Escuche el 1° Atributo
+  onAtributoChange(index: number): void {
+    this.efecto.update(m => ({
+      ...m,
+      atributos: m.atributos.map((atributo, i) =>
+        i === index ? { ...atributo, EfectoAtributoValorId: NaN } : atributo
+      ),
+    }));
+  }
+
+  // Escuche el 1° Atributo
   onChangeEfectoIndividual = effect(async () => {
-    const valorId = this.efecto().atributos[0]?.EfectoAtributoValorId
+    const ValorId = this.efecto().atributos[0]?.EfectoAtributoValorId
     
-    if (!valorId) return
+    if (!ValorId) return
     this.isLoading.set(true)
 
-    console.log('valorId: ', valorId);
-    // const atributosId = await firstValueFrom(this.apiService.getEfectoIndividualByValorId(valorId))
-
+    const AtributoId = this.efecto().atributos[0]?.EfectoAtributoAtributoId
+    const EfectoId = this.efecto().EfectoId
+    // console.log('efectoId: ', EfectoId);
+    // console.log('atributoId: ', AtributoId);
+    // console.log('valorId: ', ValorId);
+    let res:any = []
+    try {
+      res = await firstValueFrom(this.apiService.getEfectosIndividualesByValorId({EfectoId,AtributoId,ValorId}))
+      if (res.length) {
+        this.StockId.set(res[0].StockId)
+        this.efecto.update(m => ({
+          ...m,
+          EfectoAtributoId: res[0].EfectoEfectoIndividualId
+        }));
+      } else {
+        this.StockId.set(0)
+        this.efecto.update(m => ({
+          ...m,
+          EfectoAtributoId: res[0].EfectoEfectoIndividualId
+        }));
+      }
+    } catch (error) {}
+    // console.log('res: ', res);
     this.isLoading.set(false)
   })
 
@@ -155,14 +187,19 @@ export class CargaEfectoFormComponent {
   async save(): Promise<void> {
     await submit(this.formEfecto, async (form) => {
       this.isLoading.set(true)
-      let value = {...form().value(), ObjetivoId: this.ObjetivoId()};
+      let values = {...form().value(), ObjetivoId: this.ObjetivoId(), StockId: this.StockId()};
       try {
-        
+        await firstValueFrom(this.apiService.addEfectoIndividual(values))
       } catch (error) {
         
       } finally {
         this.isLoading.set(false)
       }
     });
+  }
+
+  clearForm(){
+    this.formEfecto().reset({...this.efectoDefault})
+    this.StockId.set(0)
   }
 }

@@ -161,40 +161,38 @@ export class CargaEfectoController extends BaseController {
       const usuario = res.locals.userName;
       const ip = this.getRemoteAddress(req);
       const now = new Date();
-      let StockId = req.body.StockId; //En Desarrollo
-      let individualId = req.body.individualId; //En Desarrollo
+      let StockId = req.body.StockId; 
+      let EfectoAtributoId = req.body.EfectoAtributoId;
 
       await this.validarEfectoIndividualForm(queryRunner, EfectoId, EfectoDescripcion, atributos)
       
-      if (!individualId) {
+      if (!EfectoAtributoId) {
         
         await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, null)
         try {
           await queryRunner.startTransaction();
 
-          individualId = await efectoController.altaEfectoIndividualQuerys(queryRunner, EfectoId, EfectoDescripcion, atributos, now, usuario, ip)
-          await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, individualId);
+          EfectoAtributoId = await efectoController.altaEfectoIndividualQuerys(queryRunner, EfectoId, EfectoDescripcion, atributos, now, usuario, ip)
+          await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, EfectoAtributoId);
 
           await queryRunner.commitTransaction();
         } catch (error:any) {
-          individualId = (error.extended?.EfectoEfectoIndividualId) | 0
+          EfectoAtributoId = (error.extended?.EfectoEfectoIndividualId) | 0
           await this.rollbackTransaction(queryRunner);
-          throw new ClientException('DEBUG.')
+          throw new ClientException('En Desarrollo.')
         }
         
       }
 
-      const efectos = [{StockId: (StockId? StockId : 102), EfectoId:EfectoId, EfectoIndividualId:individualId, Cantidad:0, Usado:0}]
+      const efectos = [{StockId: (StockId? StockId : 102), EfectoId:EfectoId, EfectoIndividualId:EfectoAtributoId, Cantidad:0, Usado:0}]
       const movimientoCodigo = await movimientoStockController.insertMovimiento(queryRunner, req, res, null, null, ObjetivoId, null, '', now, efectos, null, null, !StockId, now, usuario, ip);
 
       if (StockId) {
         // Impacto en Stock: resta el origen, suma el destino (el intermediario si existe)
         await movimientoStockController.aplicarMovimientoStock(queryRunner, req, res, null, null, ObjetivoId, null, efectos, null, null, !StockId, now, usuario, ip);
       }
-
       
-      
-      this.jsonRes({}, res);
+      this.jsonRes({}, res, 'Carga Exitosa');
     } catch (error) {
       await this.rollbackTransaction(queryRunner);
       return next(error);
@@ -210,10 +208,12 @@ export class CargaEfectoController extends BaseController {
     const queryRunner = await getConnection(res.locals.userName);
     try {
       const list = await queryRunner.query(`
-        SELECT ea.EfectoAtributoId, eai.EfectoEfectoIndividualId
+        SELECT eei.EfectoId, eei.EfectoEfectoIndividualId, stk.StockId, stk.StockStock
         FROM EfectoAtributo ea
-        LEFT JOIN EfectoEfectoIndividualAtributoIngreso eai ON aei.EfectoAtributoAtributoIngresoId = ea.EfectoAtributoId
-        WHERE ea.EfectoId = @0 AND ea.EfectoAtributoAtributoIngresoId = @1 AND ea.EfectoAtributoIngresoValor = @2
+        LEFT JOIN EfectoEfectoIndividual eei ON eei.EfectoId = ea.EfectoId
+        LEFT JOIN EfectoEfectoIndividualAtributoIngreso eeiai ON eeiai.EfectoId = eei.EfectoId AND eeiai.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
+        LEFT JOIN StockReal stk ON stk.EfectoId = eei.EfectoId AND stk.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
+        WHERE ea.EfectoId = @0 AND ea.EfectoAtributoAtributoId = @1 AND ea.EfectoAtributoValorId = @2 AND stk.StockStock > 0
       `,[EfectoId, AtributoId, ValorId]);
       
       this.jsonRes(list, res);
