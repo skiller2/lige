@@ -1,9 +1,14 @@
 import { build } from "esbuild";
 
 const buildOptions = {
-  entryPoints: ["src/index.ts"],
+  entryPoints: {
+    mess: "src/index.ts",
+    // Worker de pdfjs al lado de mess.mjs, de la misma versión que la librería (igual que back)
+    "pdf.worker": "node_modules/pdfjs-dist/build/pdf.worker.min.mjs"
+  },
   bundle: true,
-  outfile: "dist/mess.mjs",
+  outdir: "dist",
+  outExtension: { ".js": ".mjs" },
   format: "esm",
   target: "esnext",
   platform: "node",

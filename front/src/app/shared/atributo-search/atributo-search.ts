@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, forwardRef, input, output, signal } from '@angular/core';
 import { NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
 import { noop } from 'rxjs';
 import { SHARED_IMPORTS } from '@shared';
@@ -23,6 +23,7 @@ import { Atributo } from '../schemas/efecto.schemas';
 })
 export class AtributoSearchComponent implements ControlValueAccessor {
   readonly placeholder = input('Atributo');
+  readonly valueExtendedChange = output<number | null>();
 
   // La lista la carga el componente que lo usa y la pasa por input: hay un select por fila de
   // atributo y, si cada uno pidiera la suya, se repetiría la misma request una vez por fila.
@@ -40,6 +41,7 @@ export class AtributoSearchComponent implements ControlValueAccessor {
     if (nuevo === this.selected()) return;
     this.selected.set(nuevo);
     this.propagateChange(nuevo);
+    this.valueExtendedChange.emit(nuevo);
   }
 
   onBlur(): void {

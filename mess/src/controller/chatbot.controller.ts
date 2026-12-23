@@ -8,6 +8,7 @@ import { PersonalController } from "./personal.controller.ts";
 import { DocumentosController } from "./documentos.controller.ts";
 import { ChatOrigin } from "./chat.origin.enum.ts";
 import { ChatRole } from "./chat.role.enum.ts";
+import { FileUploadController } from "./file-upload.controller.ts";
 import type { QueryRunner } from "typeorm";
 
 // Texto que acompaña al botón del documento en la PWA
@@ -829,7 +830,21 @@ export class ChatBotController extends BaseController {
                   output = { Error: 'DATOS_INCOMPLETOS', faltantes, accion: 'Si el usuario ya informó estos datos, guardalos con saveNovedad y volvé a llamar addNovedad. Si no, pedíselos.' }
                   break;
                 }
+                // Si falta un documento en temp no se registra nada
+                const faltaEnTemp = (novedad.files ?? []).find(file => !existsSync(`${FileUploadController.getTempPath()}/${file.tempfilename}`))
+                if (faltaEnTemp) {
+                  output = { Error: 'DOCUMENTO_NO_ENCONTRADO', tempfilename: faltaEnTemp.tempfilename, accion: 'Sacá este archivo de files con saveNovedad y pedile al usuario que lo vuelva a enviar.' }
+                  break;
+                }
+                // Novedad y documentos en una transacción: si falla un documento se deshace todo
+                await queryRunner.startTransaction()
                 const NovedadCodigo = await novedadController.addNovedad(novedad, telefono, personalId, queryRunner)
+                // Documentos del borrador, igual que flowNovedadEnvio
+                for (const file of novedad.files ?? []) {
+                  const doc: any = await FileUploadController.handleDOCUpload(null, null, null, null, new Date(novedad.Fecha), null, NovedadCodigo.toString(), null, null, { ...file, doctipo_id: 'NOV', tableForSearch: 'Documento' }, 'bot', '127.0.0.1', queryRunner)
+                  await novedadController.addRelNovedadDoc(NovedadCodigo, doc.doc_id, new Date(), queryRunner, 'bot', '127.0.0.1')
+                }
+                await queryRunner.commitTransaction()
                 // Aviso al supervisor
                 await novedadController.sendMsgResponsable({ ...novedad, novedadId: NovedadCodigo }).catch(e => console.error(`[IA][${chatId}] sendMsgResponsable falló: ${e?.message}`))
                 output = { NovedadCodigo }
@@ -847,6 +862,16 @@ export class ChatBotController extends BaseController {
                 }
                 await novedadController.setNovedadVisualizacion(args.NovedadCodigo, telefono, personalId)
                 output = { response: 'OK' }
+                break;
+              }
+              case 'getDocumentosNovedad': {
+                // Solo documentos de novedades pendientes de los objetivos de la persona
+                const pendientes = await novedadController.getNovedadesPendientesByResponsable(personalId)
+                if (!pendientes.some((nov: any) => nov.NovedadCodigo == args.NovedadCodigo)) {
+                  output = { Error: 'NOVEDAD_NO_PENDIENTE', mensaje: 'La novedad no está entre las pendientes de la persona.' }
+                  break;
+                }
+                output = await novedadController.getDocumentosByNovedadCodigo(args.NovedadCodigo)
                 break;
               }
               case 'getEstadoAsistencia':
@@ -901,7 +926,8 @@ export class ChatBotController extends BaseController {
                 output = await asistenciaController.getResultadoVerificacion(personalId, botServer.iaHistorial[chatId]?.verificacionFacial)
                 break;
               case 'getAgentes':
-                output = await queryRunner.query(`Select ChatBotPromptCodigo,Descripcion from ChatBotPrompt where BasePrompt = 0 AND Activo=1`)
+                // AUTH no se ofrece: cada sesión arranca ahí y no se deriva a él
+                output = await queryRunner.query(`Select ChatBotPromptCodigo, Tipo, Descripcion from ChatBotPrompt where BasePrompt = 0 AND Activo=1 AND ChatBotPromptCodigo <> 'AUTH'`)
                 break;
               case 'transferirAgente':
                 // Solo se deriva con el acceso verificado por el backend
@@ -963,6 +989,7 @@ export class ChatBotController extends BaseController {
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
       return { nuevos }
     } catch (err) {
+      await this.rollbackTransaction(queryRunner)
 
       const mensaje = err instanceof Error ? err.message : String(err)
       //const mensaje = 'Ups, hubo un error procesando.  Reintente en unos minutos'
