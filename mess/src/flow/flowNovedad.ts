@@ -390,8 +390,8 @@ export const flowNovedadEnvio = addKeyword(EVENTS.ACTION)
             const usuario = 'bot'
             const ip = '127.0.0.1'
             const personalId = state.get('personalId')
-            const queryRunner = await dbServer.connection(usuario)
             const novedad = await novedadController.getBackupNovedad(personalId)
+            const queryRunner = await dbServer.connection(usuario)
             const telefono = ctx.from
             try {
                 if (Utils.isOKResponse(ctx.body)) {
@@ -404,7 +404,7 @@ export const flowNovedadEnvio = addKeyword(EVENTS.ACTION)
                         novedad.files = []
 
                     for (const doc of novedad.files) {
-                        const resdoc: any = await FileUploadController.handleDOCUpload(null, null, null, null, new Date(novedad.Fecha), null, novedadId.toString(), null, null, doc, usuario, ip)
+                        const resdoc: any = await FileUploadController.handleDOCUpload(null, null, null, null, new Date(novedad.Fecha), null, novedadId.toString(), null, null, doc, usuario, ip, queryRunner)
                         await novedadController.addRelNovedadDoc(novedadId, resdoc.doc_id, new Date(), queryRunner, usuario, ip)
                     }
 
@@ -423,6 +423,9 @@ export const flowNovedadEnvio = addKeyword(EVENTS.ACTION)
                 await flowDynamic([`Ocurrio un error enviando la novedad al responsable. Informe al administrador del sistema.`], { delay: delay })
                 return gotoFlow(flowMenu)
 
+            } finally {
+                // Libera la conexión abierta al inicio del paso
+                await queryRunner.release()
             }
 
         })

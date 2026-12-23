@@ -347,9 +347,9 @@ export class FileUploadController extends BaseController {
     file: any,
     usuario: any,
     ip: any,
+    queryRunner: QueryRunner,
     DocumentoCliente?: any
   ) {
-    const queryRunner = await dbServer.connection(usuario);
     let periodo_id = 0
     let fechaActual = new Date();
     if (anio && mes) {

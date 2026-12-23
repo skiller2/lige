@@ -841,7 +841,7 @@ export class ChatBotController extends BaseController {
                 const NovedadCodigo = await novedadController.addNovedad(novedad, telefono, personalId, queryRunner)
                 // Documentos del borrador, igual que flowNovedadEnvio
                 for (const file of novedad.files ?? []) {
-                  const doc: any = await FileUploadController.handleDOCUpload(null, null, null, null, new Date(novedad.Fecha), null, NovedadCodigo.toString(), null, null, { ...file, doctipo_id: 'NOV', tableForSearch: 'Documento' }, 'bot', '127.0.0.1')
+                  const doc: any = await FileUploadController.handleDOCUpload(null, null, null, null, new Date(novedad.Fecha), null, NovedadCodigo.toString(), null, null, { ...file, doctipo_id: 'NOV', tableForSearch: 'Documento' }, 'bot', '127.0.0.1', queryRunner)
                   await novedadController.addRelNovedadDoc(NovedadCodigo, doc.doc_id, new Date(), queryRunner, 'bot', '127.0.0.1')
                 }
                 await queryRunner.commitTransaction()
