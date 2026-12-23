@@ -3,7 +3,10 @@ import { Injectable, inject, signal } from '@angular/core';
 import { platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { TimeoutError, firstValueFrom, timeout } from 'rxjs';
 
-export type PasoAcceso = 'inicio' | 'cuit' | 'codigo' | 'cara' | 'vincular' | 'autenticar' | 'aviso' | 'sinConexion' | 'listo';
+export type PasoAcceso = 'inicio' | 'cuit' | 'metodo' | 'codigo' | 'cara' | 'vincular' | 'autenticar' | 'aviso' | 'sinConexion' | 'listo';
+
+// Cómo valida su identidad la persona
+export type MetodoValidacion = 'cara' | 'whatsapp';
 
 // Detección del rostro en pantalla: parámetro general ROSTR, el mismo de registro-asistencia
 export interface DeteccionRostro {
@@ -23,8 +26,8 @@ const ESPERA_INICIO_MS = 15000;
 
 const MENSAJE_SIN_BLOQUEO = 'Para usar el asistente, tu teléfono tiene que tener un bloqueo de pantalla: cara, huella, PIN o patrón. Activalo en los ajustes del teléfono y volvé a intentar.';
 
-// Ingreso a la PWA (mess /api/asistente-auth): CUIT, código enviado por WhatsApp si hace falta, y
-// confirmación con el teléfono vinculado. Para vincularlo se verifica antes la cara.
+// Ingreso a la PWA (mess /api/asistente-auth): CUIT, validación de identidad si hace falta (la cara o un
+// código por WhatsApp, a elección), y vinculación del teléfono o confirmación con el ya vinculado.
 @Injectable({ providedIn: 'root' })
 export class AccesoService {
   private readonly http = inject(HttpClient);
@@ -54,20 +57,27 @@ export class AccesoService {
   private readonly _mensajeAviso = signal('');
   readonly mensajeAviso = this._mensajeAviso.asReadonly();
 
+  // En la pantalla 'aviso': se puede volver y elegir el otro método
+  private readonly _otroMetodo = signal(false);
+  readonly otroMetodo = this._otroMetodo.asReadonly();
+
   // Solo tiene valor cuando la cara no coincidió
   private readonly _intentosRestantes = signal<number | null>(null);
   readonly intentosRestantes = this._intentosRestantes.asReadonly();
 
-  // Llega al validar el código, antes de pasar a la pantalla de la cara
+  // Llega al elegir la cara, antes de pasar a esa pantalla
   private readonly _deteccion = signal<DeteccionRostro | null>(null);
   readonly deteccion = this._deteccion.asReadonly();
+
+  // Paso que sigue cuando la cara coincidió: vincular este teléfono o confirmar con el ya vinculado
+  private pasoTrasRostro = '';
 
   constructor() {
     this.iniciar();
   }
 
   // Al abrir la app y al reintentar sin conexión. Con la sesión vigente se entra directo; si no, y ya se
-  // conoce el CUIT, mess decide con PWAWA si alcanza con el teléfono vinculado o si pide un código nuevo
+  // conoce el CUIT, mess decide con PWAWA si alcanza con el teléfono vinculado o si hay que validar la identidad
   async iniciar(): Promise<void> {
     this._paso.set('inicio');
     try {
@@ -95,10 +105,8 @@ export class AccesoService {
     try {
       const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/identificar', { cuit }));
       const data = res?.data;
-      this._telefonoOculto.set(data?.telefonoOculto ?? '');
-      this._codigoEnviado.set(!!data?.codigoEnviado);
       if (data?.paso === 'autenticar') await this.pedirAutenticacion();
-      else this._paso.set('codigo');
+      else this._paso.set('metodo');
     } catch (err) {
       if (this.sinRespuesta(err)) {
         this._paso.set('sinConexion');
@@ -111,20 +119,28 @@ export class AccesoService {
     }
   }
 
-  async validar(codigo: string): Promise<void> {
+  // Recién acá mess manda el código por WhatsApp o habilita la foto de la cara
+  async elegirMetodo(metodo: MetodoValidacion): Promise<void> {
     this._cargando.set(true);
     this._error.set('');
+    this._intentosRestantes.set(null);
     try {
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/validar', { cuit: this._cuit(), codigo }));
+      // Sin bloqueo de pantalla no se va a poder vincular: se avisa antes de validar
+      if (!(await platformAuthenticatorIsAvailable())) {
+        this.avisar(MENSAJE_SIN_BLOQUEO);
+        return;
+      }
+      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/metodo', { cuit: this._cuit(), metodo }));
       const data = res?.data;
-      this._intentosRestantes.set(null);
-      if (data?.paso === 'aviso') this.avisar(data.mensaje);
+      if (data?.paso === 'aviso') this.avisar(data.mensaje, data.otroMetodo);
       else if (data?.paso === 'autenticar') await this.pedirAutenticacion();
-      // Sin bloqueo de pantalla no se va a poder vincular: se avisa antes de pedir la cara
-      else if (!(await platformAuthenticatorIsAvailable())) this.avisar(MENSAJE_SIN_BLOQUEO);
-      else {
+      else if (data?.paso === 'cara') {
         this._deteccion.set(data.deteccion);
         this._paso.set('cara');
+      } else {
+        this._telefonoOculto.set(data?.telefonoOculto ?? '');
+        this._codigoEnviado.set(!!data?.codigoEnviado);
+        this._paso.set('codigo');
       }
     } catch (err) {
       this._error.set(this.mensajeError(err));
@@ -133,7 +149,27 @@ export class AccesoService {
     }
   }
 
-  // Devuelve si la cara coincidió; en ese caso la pantalla llama a pedirVinculacion() al terminar su animación
+  async validar(codigo: string): Promise<void> {
+    this._cargando.set(true);
+    this._error.set('');
+    try {
+      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/validar', { cuit: this._cuit(), codigo }));
+      const data = res?.data;
+      if (data?.paso === 'autenticar') await this.pedirAutenticacion();
+      else if (data?.paso === 'vincular') this._paso.set('vincular');
+      else {
+        // 'metodo': superó los intentos y el código se anuló
+        this._paso.set('metodo');
+        this._error.set(data?.mensaje ?? '');
+      }
+    } catch (err) {
+      this._error.set(this.mensajeError(err));
+    } finally {
+      this._cargando.set(false);
+    }
+  }
+
+  // Devuelve si la cara coincidió; en ese caso la pantalla llama a seguirTrasRostro() al terminar su animación
   async verificarRostro(foto: string): Promise<boolean> {
     this._cargando.set(true);
     this._error.set('');
@@ -141,10 +177,11 @@ export class AccesoService {
     try {
       const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/rostro', { foto }));
       const data = res?.data;
-      if (data?.paso === 'vincular') {
+      if (data?.paso === 'vincular' || data?.paso === 'autenticar') {
+        this.pasoTrasRostro = data.paso;
         return true;
       } else if (data?.paso === 'aviso') {
-        this.avisar(data.mensaje);
+        this.avisar(data.mensaje, data.otroMetodo);
       } else {
         // 'cuit': la verificación venció y hay que empezar de nuevo
         if (data?.paso === 'cuit') this._paso.set('cuit');
@@ -159,8 +196,9 @@ export class AccesoService {
     return false;
   }
 
-  pedirVinculacion(): void {
-    this._paso.set('vincular');
+  async seguirTrasRostro(): Promise<void> {
+    if (this.pasoTrasRostro === 'autenticar') await this.pedirAutenticacion();
+    else this._paso.set('vincular');
   }
 
   // Crea la credencial en el teléfono con su bloqueo de pantalla
@@ -209,13 +247,18 @@ export class AccesoService {
     }
   }
 
+  volverAMetodo(): void {
+    this._error.set('');
+    this._paso.set('metodo');
+  }
+
   volver(): void {
     localStorage.removeItem(CLAVE_CUIT);
     this._error.set('');
     this._paso.set('cuit');
   }
 
-  // mess desvincula el teléfono (el próximo ingreso pide código y cara) y se olvida a la persona en este
+  // mess desvincula el teléfono (el próximo ingreso pide validar la identidad) y se olvida a la persona en este
   // dispositivo; al recargar se descarta también la conversación. Si mess no responde, no sale.
   async salir(): Promise<void> {
     try {
@@ -253,8 +296,9 @@ export class AccesoService {
     this._paso.set('listo');
   }
 
-  private avisar(mensaje: string): void {
+  private avisar(mensaje: string, otroMetodo = false): void {
     this._mensajeAviso.set(mensaje);
+    this._otroMetodo.set(otroMetodo);
     this._paso.set('aviso');
   }
 

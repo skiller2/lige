@@ -452,13 +452,13 @@ export class ChatBotController extends BaseController {
   // Mensaje de la PWA de asociados: la persona sale de la sesión y su conversación es aparte de la de WhatsApp.
   // Devuelve solo las respuestas para la persona; el detalle de los errores queda en la consola.
   // oculto: mensaje que manda la app y no escribió la persona; no se muestra al recuperar la conversación
-  async chatAgentPwa(PersonalId: number, message: string, data: any, oculto = false) {
-    const telefono = await this.tomarTurnoPwa(PersonalId)
+  async chatAgentPwa(PersonalId: number, webAuthn: string, message: string, data: any, oculto = false) {
+    await this.tomarTurnoPwa(PersonalId)
     const chatId = this.chatIdPwa(PersonalId)
     const anterior = botServer.iaHistorial[chatId]
     const desde = anterior && !anterior.finished ? anterior.msgs.length : 0
     try {
-      await this.chatAgentProcess(chatId, message, data, ChatOrigin.PWA, PersonalId, telefono)
+      await this.chatAgentProcess(chatId, message, data, ChatOrigin.PWA, PersonalId, webAuthn)
     } catch (error) {
       console.error(`[IA][${chatId}] No se pudo responder: ${error?.message}`)
       const historial = botServer.iaHistorial[chatId]
@@ -669,7 +669,7 @@ export class ChatBotController extends BaseController {
       //      if (Number.isFinite(latitud) && Number.isFinite(longitud))
       //        botServer.iaHistorial[chatId].ubicacion = { latitud, longitud, fecha: new Date() }
 
-      // Las funciones identifican a la persona por teléfono: en la PWA es el que tiene registrado en el bot
+      // Las funciones identifican a la persona por teléfono: en la PWA es el WebAuthn de AsistenteAuth
       const telefono = telefonoSesion ?? chatId
 
       const now = new Date()

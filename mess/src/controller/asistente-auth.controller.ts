@@ -6,15 +6,17 @@ import { botServer, dbServer } from "../index.ts";
 import { asistenciaController, chatBotController } from "./controller.module.ts";
 
 // Ingreso a la PWA de asociados (/chat), con un solo teléfono vinculado por persona (credencial WebAuthn):
-// - Sin teléfono vinculado: CUIT, código enviado por WhatsApp, foto de la cara y vinculación del teléfono.
-// - Con teléfono vinculado: CUIT, código solo si lo pide PWAWA, y confirmación con el teléfono.
+// - Sin teléfono vinculado: CUIT, validación de identidad y vinculación del teléfono.
+// - Con teléfono vinculado: CUIT, validación solo si lo pide PWAWA, y confirmación con el teléfono.
+// La validación es una sola y la elige la persona: foto de la cara o código enviado por WhatsApp.
 // La sesión se abre recién al vincular o al confirmar con el teléfono, y vence después de minutosSesion
 // (PWAWA) sin uso. Salir desvincula.
 // AsistenteAuth.WebAuthn es el id de la credencial y PublicKey su clave pública, los dos en base64url.
 // Lectura de AsistenteAuth.Codigo / FechaCodigo:
-// - FechaCodigo NULL: nunca validó un código o salió de la app; se le pide uno nuevo.
+// - FechaCodigo NULL: nunca validó, salió de la app o agotó los intentos del código; tiene que validar.
 // - Codigo con valor: código pendiente de validar; vence según los minutos desde FechaCodigo.
 // - Codigo NULL (con FechaCodigo): ya validó; se cuentan los días desde FechaCodigo para volver a pedirlo.
+// Validar con la cara deja la fila igual que un código validado.
 
 // Parámetro general con las variables del ingreso a la PWA
 const PARAMETRO_PWA = 'PWAWA'
@@ -27,8 +29,10 @@ const MENSAJE_NO_DISPONIBLE = 'El ingreso al asistente no está disponible en es
 const MENSAJE_ERROR_ENVIO = 'No pudimos enviarte el código por WhatsApp. Probá de nuevo en unos minutos.'
 // Situaciones de revista habilitadas: las de las personas cuya cara compara back (getVectoresPersonalActivo)
 const SITUACIONES_HABILITADAS = [2, 10, 12]
-const MENSAJE_SIN_FOTO = 'No pudimos verificar tu identidad porque no tenemos una foto tuya válida. Comunicate con Personal.'
-const MENSAJE_CARA_FALLIDA = 'No pudimos verificar tu identidad. Comunicate con Personal.'
+const METODOS_VALIDACION = ['cara', 'whatsapp']
+const MENSAJE_SIN_FOTO = 'No pudimos verificar tu identidad porque no tenemos una foto tuya válida. Elegí el código por WhatsApp o comunicate con Personal.'
+const MENSAJE_CARA_FALLIDA = 'No pudimos verificar tu identidad. Elegí el código por WhatsApp o comunicate con Personal.'
+const MENSAJE_CODIGO_ANULADO = 'Superaste los intentos y el código se anuló. Elegí de nuevo cómo validar tu identidad.'
 const MENSAJE_ERROR_CARA = 'No pudimos verificar tu foto. Probá de nuevo en unos minutos.'
 const MENSAJE_PROCESO_VENCIDO = 'La verificación venció. Volvé a ingresar tu CUIT.'
 const MENSAJE_DESHABILITADO = 'Tu acceso al asistente está deshabilitado. Comunicate con Lince.'
@@ -80,6 +84,9 @@ export class AsistenteAuthController extends BaseController {
 
   // Sesiones abiertas por id opaco, que viaja en otra cookie
   private sesiones = new Map<string, SesionAsistente>()
+
+  // Intentos del código pendiente por PersonalId: se reinician al mandar un código nuevo
+  private intentosCodigo = new Map<number, number>()
 
   private crearProceso(res: Response, PersonalId: number, cuit: string, nombre: string, paso: PasoProceso) {
     const ahora = Date.now()
@@ -146,7 +153,7 @@ export class AsistenteAuthController extends BaseController {
       this.sesiones.delete(id)
       return null
     }
-    return { id, PersonalId: sesion.PersonalId, nombre: sesion.nombre }
+    return { id, PersonalId: sesion.PersonalId, nombre: sesion.nombre, credencial: sesion.credencial }
   }
 
   // Dominio y origen de la PWA: salen solo del .env, nunca de los headers del pedido
@@ -262,7 +269,8 @@ export class AsistenteAuthController extends BaseController {
     return rows[0]
   }
 
-  // Validaciones comunes de los dos pasos: devuelve la persona y su fila de AsistenteAuth (si existe)
+  // Validaciones comunes a los pasos que reciben el CUIT: devuelve la persona y su fila de AsistenteAuth (si existe).
+  // Telefono queda vacío si no terminó el registro en el bot: solo hace falta para mandar el código
   private async validarPersona(queryRunner: any, cuitRecibido: any) {
     const cuit = String(cuitRecibido ?? '').replace(/\D/g, '')
     if (cuit.length !== 11)
@@ -280,9 +288,6 @@ export class AsistenteAuthController extends BaseController {
     if (!persona)
       throw new ClientException('No tenés permiso para usar esta aplicación. Comunicate con Personal.')
 
-    if (!persona.Telefono || persona.CodigoRegistro != null)
-      throw new ClientException('No tenés un teléfono registrado para recibir el código. Escribile al bot de Lince por WhatsApp para registrarlo y volvé a intentar.')
-
     const auth = await this.getAuth(queryRunner, persona.PersonalId)
     if (auth && !auth.IndActivo)
       throw new ClientException(MENSAJE_DESHABILITADO)
@@ -291,79 +296,135 @@ export class AsistenteAuthController extends BaseController {
     const tmpName = String(persona.name ?? '').trim().split(" ")[0].trim()
     const nombre = tmpName.charAt(0).toUpperCase() + tmpName.slice(1).toLowerCase()
 
-    return { cuit, PersonalId: persona.PersonalId, Telefono: String(persona.Telefono), nombre, auth }
+    const Telefono = persona.CodigoRegistro == null ? String(persona.Telefono ?? '') : ''
+
+    return { cuit, PersonalId: persona.PersonalId, Telefono, nombre, auth }
+  }
+
+  // Si tiene que validar su identidad antes de vincular o de confirmar con el teléfono vinculado
+  private async requiereValidacion(queryRunner: any, auth: any) {
+    const p = await this.getParametrosPwa(queryRunner)
+    return !auth || !auth.WebAuthn || auth.FechaCodigo == null || auth.Codigo != null || p.codigoWhatsappSiempre || auth.DiasDesdeCodigo >= p.diasCodigoWhatsapp
   }
 
   async identificar(req: any, res: Response, next: NextFunction) {
     const usuario = 'anon'
     const queryRunner = await dbServer.connection(usuario)
     try {
-      const { cuit, PersonalId, Telefono, nombre, auth } = await this.validarPersona(queryRunner, req.body?.cuit)
-      const p = await this.getParametrosPwa(queryRunner)
-      const telefonoDestino = p.telefonoPruebas || Telefono
-      if (p.telefonoPruebas)
-        console.warn(`[asistente-auth] PWAWA tiene telefonoPruebas: el código de ${cuit} va a ${p.telefonoPruebas} y no a ${Telefono}`)
+      const { cuit, PersonalId, nombre, auth } = await this.validarPersona(queryRunner, req.body?.cuit)
 
-      const requiereCodigo = !auth || !auth.WebAuthn || auth.FechaCodigo == null || auth.Codigo != null || p.codigoWhatsappSiempre || auth.DiasDesdeCodigo >= p.diasCodigoWhatsapp
-      // Sin código se confirma con el teléfono vinculado: nunca se entra solo con el CUIT
-      if (!requiereCodigo) {
-        this.crearProceso(res, PersonalId, cuit, nombre, 'autenticar')
-        this.jsonRes({ requiereCodigo, paso: 'autenticar' }, res)
+      // El nombre se devuelve recién al terminar el ingreso: con solo un CUIT no se puede saber de quién es
+      if (await this.requiereValidacion(queryRunner, auth)) {
+        this.jsonRes({ paso: 'metodo' }, res)
         return
       }
 
-      const codigoVigente = auth?.Codigo != null && auth.MinutosDesdeCodigo < p.minutosVencimientoCodigo
-      let codigoEnviado = false
-
-      if (!codigoVigente) {
-        // Solo para desarrollo, sin bot conectado: no se manda el WhatsApp y el código sale por consola
-        const simularEnvio = process.env.ASISTENTE_SIMULAR_ENVIO === 'true'
-        const estadoBot = botServer.status().bot_online
-        if (!simularEnvio && estadoBot != 'ONLINE') {
-          console.error(`[asistente-auth] No se envió el código: el bot no está online (estado: ${estadoBot ?? 'sin conectar'})`)
-          throw new ClientException(MENSAJE_ERROR_ENVIO)
-        }
-
-        const codigo = String(randomInt(100000, 1000000))
-        // En una sola línea: con META va como parámetro de la plantilla
-        const texto = `Tu código para ingresar al asistente de Lince es ${codigo}. Vence en ${p.minutosVencimientoCodigo} minutos. No lo compartas con nadie.`
-
-        // Se envía antes de grabar: si se grabara primero y el envío fallara, un Codigo NULL con
-        // FechaCodigo se leería como validado
-        let envio: any
-        try {
-          if (simularEnvio) {
-            console.warn(`[asistente-auth] ENVÍO SIMULADO a ${telefonoDestino}: ${texto}`)
-            envio = { method: 'simulado' }
-          } else
-            envio = await botServer.sendMsg(telefonoDestino, texto)
-        } catch (error) {
-          envio = error
-        }
-        // BAILEY devuelve el error en lugar de lanzarlo: sin method el envío falló
-        if (!envio?.method) {
-          console.error(`[asistente-auth] No se pudo enviar el código a ${telefonoDestino}:`, envio)
-          throw new ClientException(MENSAJE_ERROR_ENVIO)
-        }
-
-        await queryRunner.query(
-          `IF EXISTS(SELECT PersonalId FROM AsistenteAuth WHERE PersonalId=@0) UPDATE AsistenteAuth SET Codigo=@1, FechaCodigo=GETDATE(), Identificador=@2 WHERE PersonalId=@0 ELSE INSERT INTO AsistenteAuth (PersonalId, Identificador, FechaVinculacion, IndActivo, Codigo, FechaCodigo) VALUES (@0,@2,GETDATE(),1,@1,GETDATE())`,
-          [PersonalId, codigo, cuit]
-        )
-        codigoEnviado = true
-      }
-
-      // El nombre se devuelve recién al terminar el ingreso: con solo un CUIT no se puede saber de quién es
-      this.jsonRes({
-        requiereCodigo,
-        codigoEnviado,
-        telefonoOculto: '…' + telefonoDestino.slice(-4),
-        minutosVencimiento: p.minutosVencimientoCodigo
-      }, res)
+      // Sin validación se confirma con el teléfono vinculado: nunca se entra solo con el CUIT
+      this.crearProceso(res, PersonalId, cuit, nombre, 'autenticar')
+      this.jsonRes({ paso: 'autenticar' }, res)
     } catch (error) {
       return next(error)
     } finally {
       await queryRunner.release()
+    }
+  }
+
+  // Método que eligió la persona para validar su identidad: la cara o un código por WhatsApp
+  async elegirMetodo(req: any, res: Response, next: NextFunction) {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      const metodo = String(req.body?.metodo ?? '')
+      if (!METODOS_VALIDACION.includes(metodo))
+        throw new ClientException('Elegí cómo querés validar tu identidad.')
+
+      const persona = await this.validarPersona(queryRunner, req.body?.cuit)
+      const { cuit, PersonalId, nombre, auth } = persona
+      // Si no hace falta validar no se manda el código: con solo un CUIT se le pisaría la validación vigente
+      if (!(await this.requiereValidacion(queryRunner, auth))) {
+        this.crearProceso(res, PersonalId, cuit, nombre, 'autenticar')
+        this.jsonRes({ paso: 'autenticar' }, res)
+        return
+      }
+
+      if (metodo === 'whatsapp') {
+        this.jsonRes(await this.enviarCodigo(queryRunner, persona), res)
+        return
+      }
+
+      if (!(await asistenciaController.tieneVectorFacial(queryRunner, PersonalId))) {
+        this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_SIN_FOTO, otroMetodo: true }, res)
+        return
+      }
+      const deteccion = await this.getParametrosDeteccion(queryRunner)
+
+      this.crearProceso(res, PersonalId, cuit, nombre, 'cara')
+      this.jsonRes({ paso: 'cara', deteccion }, res)
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Manda el código al teléfono registrado en el bot, salvo que haya uno vigente
+  private async enviarCodigo(queryRunner: any, persona: any) {
+    const { cuit, PersonalId, Telefono, auth } = persona
+    if (!Telefono)
+      throw new ClientException('No tenés un teléfono registrado para recibir el código. Escribile al bot de Lince por WhatsApp para registrarlo y volvé a intentar.')
+
+    const p = await this.getParametrosPwa(queryRunner)
+    const telefonoDestino = p.telefonoPruebas || Telefono
+    if (p.telefonoPruebas)
+      console.warn(`[asistente-auth] PWAWA tiene telefonoPruebas: el código de ${cuit} va a ${p.telefonoPruebas} y no a ${Telefono}`)
+
+    const codigoVigente = auth?.Codigo != null && auth.MinutosDesdeCodigo < p.minutosVencimientoCodigo
+    let codigoEnviado = false
+
+    if (!codigoVigente) {
+      // Solo para desarrollo, sin bot conectado: no se manda el WhatsApp y el código sale por consola
+      const simularEnvio = process.env.ASISTENTE_SIMULAR_ENVIO === 'true'
+      const estadoBot = botServer.status().bot_online
+      if (!simularEnvio && estadoBot != 'ONLINE') {
+        console.error(`[asistente-auth] No se envió el código: el bot no está online (estado: ${estadoBot ?? 'sin conectar'})`)
+        throw new ClientException(MENSAJE_ERROR_ENVIO)
+      }
+
+      const codigo = String(randomInt(100000, 1000000))
+      // En una sola línea: con META va como parámetro de la plantilla
+      const texto = `Tu código para ingresar al asistente de Lince es ${codigo}. Vence en ${p.minutosVencimientoCodigo} minutos. No lo compartas con nadie.`
+
+      // Se envía antes de grabar: si se grabara primero y el envío fallara, un Codigo NULL con
+      // FechaCodigo se leería como validado
+      let envio: any
+      try {
+        if (simularEnvio) {
+          console.warn(`[asistente-auth] ENVÍO SIMULADO a ${telefonoDestino}: ${texto}`)
+          envio = { method: 'simulado' }
+        } else
+          envio = await botServer.sendMsg(telefonoDestino, texto)
+      } catch (error) {
+        envio = error
+      }
+      // BAILEY devuelve el error en lugar de lanzarlo: sin method el envío falló
+      if (!envio?.method) {
+        console.error(`[asistente-auth] No se pudo enviar el código a ${telefonoDestino}:`, envio)
+        throw new ClientException(MENSAJE_ERROR_ENVIO)
+      }
+
+      await queryRunner.query(
+        `IF EXISTS(SELECT PersonalId FROM AsistenteAuth WHERE PersonalId=@0) UPDATE AsistenteAuth SET Codigo=@1, FechaCodigo=GETDATE(), Identificador=@2 WHERE PersonalId=@0 ELSE INSERT INTO AsistenteAuth (PersonalId, Identificador, FechaVinculacion, IndActivo, Codigo, FechaCodigo) VALUES (@0,@2,GETDATE(),1,@1,GETDATE())`,
+        [PersonalId, codigo, cuit]
+      )
+      this.intentosCodigo.delete(PersonalId)
+      codigoEnviado = true
+    }
+
+    return {
+      paso: 'codigo',
+      codigoEnviado,
+      telefonoOculto: '…' + telefonoDestino.slice(-4),
+      minutosVencimiento: p.minutosVencimientoCodigo
     }
   }
 
@@ -394,7 +455,7 @@ export class AsistenteAuthController extends BaseController {
       if (req.body?.inicio === true) {
         const enCurso = chatBotController.getConversacionPwa(sesion.PersonalId)
         this.renovarSesion(res, sesion.id)
-        const mensajes = enCurso.length ? enCurso : await chatBotController.chatAgentPwa(sesion.PersonalId, MENSAJE_INICIO, {}, true)
+        const mensajes = enCurso.length ? enCurso : await chatBotController.chatAgentPwa(sesion.PersonalId, sesion.credencial, MENSAJE_INICIO, {}, true)
         this.jsonRes({ activa: true, mensajes }, res)
         return
       }
@@ -406,7 +467,7 @@ export class AsistenteAuthController extends BaseController {
         throw new ClientException(`El mensaje es muy largo. Escribilo en menos de ${LARGO_MAXIMO_MENSAJE} caracteres.`)
 
       this.renovarSesion(res, sesion.id)
-      const mensajes = await chatBotController.chatAgentPwa(sesion.PersonalId, mensaje, {})
+      const mensajes = await chatBotController.chatAgentPwa(sesion.PersonalId, sesion.credencial, mensaje, {})
       this.jsonRes({ activa: true, mensajes }, res)
     } catch (error) {
       return next(error)
@@ -514,7 +575,7 @@ export class AsistenteAuthController extends BaseController {
     }
   }
 
-  // Al salir se desvincula el teléfono: el próximo ingreso pide código y cara, en este u otro teléfono
+  // Al salir se desvincula el teléfono: el próximo ingreso pide validar la identidad, en este u otro teléfono
   async salir(req: any, res: Response, next: NextFunction) {
     const usuario = 'anon'
     const queryRunner = await dbServer.connection(usuario)
@@ -545,18 +606,21 @@ export class AsistenteAuthController extends BaseController {
       const p = await this.getParametrosPwa(queryRunner)
 
       if (!auth || auth.Codigo == null)
-        throw new ClientException('No hay un código pendiente. Volvé a ingresar tu CUIT.')
+        throw new ClientException('No hay un código pendiente. Volvé a elegir cómo validar tu identidad.')
       if (auth.MinutosDesdeCodigo >= p.minutosVencimientoCodigo)
-        throw new ClientException('El código venció. Volvé a ingresar tu CUIT para recibir uno nuevo.')
-      if (String(req.body?.codigo ?? '').trim() !== String(auth.Codigo).trim()) {
-        // TODO: limitar los intentos según intentosCodigo de PWAWA
-        throw new ClientException('El código no es correcto.')
-      }
+        throw new ClientException('El código venció. Volvé a elegir cómo validar tu identidad para recibir uno nuevo.')
 
-      // La cara se verifica solo al vincular: con un teléfono ya vinculado se confirma con ese teléfono
-      const vinculado = !!auth.WebAuthn
-      const tieneVector = vinculado || await asistenciaController.tieneVectorFacial(queryRunner, PersonalId)
-      const deteccion = vinculado ? null : await this.getParametrosDeteccion(queryRunner)
+      // El intento se cuenta antes de comparar: varios pedidos juntos no ganan intentos
+      const intentos = (this.intentosCodigo.get(PersonalId) ?? 0) + 1
+      this.intentosCodigo.set(PersonalId, intentos)
+      const correcto = String(req.body?.codigo ?? '').trim() === String(auth.Codigo).trim()
+      if (intentos > p.intentosCodigo || (!correcto && intentos === p.intentosCodigo)) {
+        await queryRunner.query(`UPDATE AsistenteAuth SET Codigo=NULL, FechaCodigo=NULL WHERE PersonalId=@0 AND Codigo=@1`, [PersonalId, auth.Codigo])
+        this.jsonRes({ validado: false, paso: 'metodo', mensaje: MENSAJE_CODIGO_ANULADO }, res)
+        return
+      }
+      if (!correcto)
+        throw new ClientException('El código no es correcto.')
 
       // Con dos pedidos a la vez, el código lo consume uno solo
       const [consumo] = await queryRunner.query(
@@ -565,20 +629,11 @@ export class AsistenteAuthController extends BaseController {
       )
       if (!consumo.actualizadas)
         throw new ClientException('El código no es correcto.')
+      this.intentosCodigo.delete(PersonalId)
 
-      if (vinculado) {
-        this.crearProceso(res, PersonalId, cuit, nombre, 'autenticar')
-        this.jsonRes({ validado: true, paso: 'autenticar' }, res)
-        return
-      }
-
-      if (!tieneVector) {
-        this.jsonRes({ validado: true, paso: 'aviso', mensaje: MENSAJE_SIN_FOTO }, res)
-        return
-      }
-
-      this.crearProceso(res, PersonalId, cuit, nombre, 'cara')
-      this.jsonRes({ validado: true, paso: 'cara', deteccion }, res)
+      const paso = auth.WebAuthn ? 'autenticar' : 'vincular'
+      this.crearProceso(res, PersonalId, cuit, nombre, paso)
+      this.jsonRes({ validado: true, paso }, res)
     } catch (error) {
       return next(error)
     } finally {
@@ -586,7 +641,23 @@ export class AsistenteAuthController extends BaseController {
     }
   }
 
-  // Foto de la cara de la persona que validó el código: se compara con la de su legajo
+  // La cara coincidió: vale lo mismo que un código validado. Devuelve el paso que sigue
+  private async registrarCaraValidada(PersonalId: number, cuit: string): Promise<PasoProceso> {
+    const usuario = 'anon'
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      await queryRunner.query(
+        `IF EXISTS(SELECT PersonalId FROM AsistenteAuth WHERE PersonalId=@0) UPDATE AsistenteAuth SET Codigo=NULL, FechaCodigo=GETDATE(), FechaReconocimientoFacial=GETDATE(), UltimoAcceso=GETDATE(), Identificador=@1 WHERE PersonalId=@0 ELSE INSERT INTO AsistenteAuth (PersonalId, Identificador, FechaVinculacion, UltimoAcceso, IndActivo, FechaCodigo, FechaReconocimientoFacial) VALUES (@0,@1,GETDATE(),GETDATE(),1,GETDATE(),GETDATE())`,
+        [PersonalId, cuit]
+      )
+      const auth = await this.getAuth(queryRunner, PersonalId)
+      return auth?.WebAuthn ? 'autenticar' : 'vincular'
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Foto de la cara de la persona que eligió ese método: se compara con la de su legajo
   async rostro(req: any, res: Response, next: NextFunction) {
     try {
       const actual = this.getProceso(req, 'cara')
@@ -624,7 +695,7 @@ export class AsistenteAuthController extends BaseController {
 
       if (!comparacion.tieneVector) {
         this.borrarProceso(res, id)
-        this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_SIN_FOTO }, res)
+        this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_SIN_FOTO, otroMetodo: true }, res)
         return
       }
 
@@ -641,16 +712,16 @@ export class AsistenteAuthController extends BaseController {
         const intentosRestantes = INTENTOS_CARA - proceso.intentosCara
         if (intentosRestantes <= 0) {
           this.borrarProceso(res, id)
-          this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_CARA_FALLIDA }, res)
+          this.jsonRes({ paso: 'aviso', mensaje: MENSAJE_CARA_FALLIDA, otroMetodo: true }, res)
           return
         }
         this.jsonRes({ paso: 'cara', mensaje: 'Tu cara no coincide con la foto que tenemos.', intentosRestantes }, res)
         return
       }
 
-      // Único lugar que habilita la vinculación: la credencial se graba solo si la cara coincidió
-      proceso.paso = 'vincular'
-      this.jsonRes({ paso: 'vincular' }, res)
+      // Se sigue solo si la cara coincidió: vincular este teléfono o confirmar con el ya vinculado
+      proceso.paso = await this.registrarCaraValidada(proceso.PersonalId, proceso.cuit)
+      this.jsonRes({ paso: proceso.paso }, res)
     } catch (error) {
       return next(error)
     }

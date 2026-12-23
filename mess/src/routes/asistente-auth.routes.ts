@@ -29,6 +29,10 @@ asistenteAuthRouter.post(`${base}/identificar`, [], (req, res, next) => {
   asistenteAuthController.identificar(req, res, next);
 });
 
+asistenteAuthRouter.post(`${base}/metodo`, [], (req, res, next) => {
+  asistenteAuthController.elegirMetodo(req, res, next);
+});
+
 asistenteAuthRouter.post(`${base}/validar`, [], (req, res, next) => {
   asistenteAuthController.validarCodigo(req, res, next);
 });

@@ -230,7 +230,7 @@ export class CamaraRostroComponent implements OnDestroy {
     }
     this.estado.set('correcto');
     await esperar(CORRECTO_MS);
-    if (!this.destruido) this.acceso.pedirVinculacion();
+    if (!this.destruido) this.acceso.seguirTrasRostro();
   }
 
   // Recorte central del video de ancho x alto, sin espejar, llevado al tamaño pedido

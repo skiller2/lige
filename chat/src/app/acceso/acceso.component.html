@@ -15,6 +15,48 @@
         <span class="girando" aria-hidden="true"></span>
         Ingresando…
       </p>
+    } @else if (acceso.paso() === 'metodo') {
+      <div class="formulario">
+        <div>
+          <h1 class="paso-titulo">¿Cómo querés validar tu identidad?</h1>
+          <p class="ayuda">Elegí una de las dos opciones para continuar.</p>
+        </div>
+        @if (acceso.error()) {
+          <p class="error" role="alert">{{ acceso.error() }}</p>
+        }
+        <div class="metodos">
+          <button type="button" class="metodo" [disabled]="acceso.cargando()" (click)="alElegirMetodo('cara')">
+            <span class="metodo-icono" aria-hidden="true">
+              @if (acceso.cargando() && metodo() === 'cara') {
+                <span class="girando"></span>
+              } @else {
+                <span nz-icon nzType="camera" nzTheme="outline"></span>
+              }
+            </span>
+            <span class="metodo-texto">
+              <strong>Reconocimiento facial</strong>
+              Te sacamos una foto con la cámara
+            </span>
+          </button>
+          <button type="button" class="metodo" [disabled]="acceso.cargando()" (click)="alElegirMetodo('whatsapp')">
+            <span class="metodo-icono" aria-hidden="true">
+              @if (acceso.cargando() && metodo() === 'whatsapp') {
+                <span class="girando"></span>
+              } @else {
+                <span nz-icon nzType="message" nzTheme="outline"></span>
+              }
+            </span>
+            <span class="metodo-texto">
+              <strong>Código por WhatsApp</strong>
+              Te mandamos un código de 6 números
+            </span>
+          </button>
+        </div>
+        <button type="button" class="volver" [disabled]="acceso.cargando()" (click)="acceso.volver()">
+          <span nz-icon nzType="arrow-left" nzTheme="outline"></span>
+          Cambiar CUIT
+        </button>
+      </div>
     } @else if (acceso.paso() === 'codigo') {
       <form class="formulario" (submit)="alValidar($event)">
         <div>
@@ -47,9 +89,9 @@
           }
           {{ acceso.cargando() ? 'Validando…' : 'Ingresar' }}
         </button>
-        <button type="button" class="volver" [disabled]="acceso.cargando()" (click)="acceso.volver()">
+        <button type="button" class="volver" [disabled]="acceso.cargando()" (click)="acceso.volverAMetodo()">
           <span nz-icon nzType="arrow-left" nzTheme="outline"></span>
-          Cambiar CUIT
+          Elegir otro método
         </button>
       </form>
     } @else if (acceso.paso() === 'vincular') {
@@ -110,7 +152,11 @@
           </span>
           <p class="aviso-mensaje">{{ acceso.mensajeAviso() }}</p>
         </div>
-        <button type="button" class="enviar" (click)="acceso.volver()">Volver al inicio</button>
+        @if (acceso.otroMetodo()) {
+          <button type="button" class="enviar" (click)="acceso.volverAMetodo()">Elegir otro método</button>
+        } @else {
+          <button type="button" class="enviar" (click)="acceso.volver()">Volver al inicio</button>
+        }
       </div>
     } @else if (acceso.paso() === 'sinConexion') {
       <div class="formulario">
@@ -129,7 +175,7 @@
       <form class="formulario" (submit)="alContinuar($event)">
         <div>
           <h1 class="paso-titulo">Ingresá con tu CUIT</h1>
-          <p class="ayuda" id="ayuda-cuit">Si hace falta confirmar que sos vos, te mandamos un código por WhatsApp.</p>
+          <p class="ayuda" id="ayuda-cuit">Si hace falta confirmar que sos vos, después elegís cómo hacerlo.</p>
         </div>
         <div class="campo">
           <label for="cuit">CUIT</label>

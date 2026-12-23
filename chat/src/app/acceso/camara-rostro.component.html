@@ -27,7 +27,7 @@
 
   <header class="cabecera">
     @if (estado() !== 'analizando' && estado() !== 'correcto') {
-      <button type="button" class="volver" aria-label="Cambiar CUIT" (click)="acceso.volver()">
+      <button type="button" class="volver" aria-label="Elegir otro método" (click)="acceso.volverAMetodo()">
         <span nz-icon nzType="arrow-left" nzTheme="outline"></span>
       </button>
     }

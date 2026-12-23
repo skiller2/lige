@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 
-import { AccesoService } from './acceso.service';
+import { AccesoService, MetodoValidacion } from './acceso.service';
 import { CamaraRostroComponent } from './camara-rostro.component';
 
 @Component({
@@ -17,6 +17,8 @@ export class AccesoComponent {
 
   readonly cuit = signal(this.acceso.cuit());
   readonly codigo = signal('');
+  // El último botón tocado, para mostrar en él que está cargando
+  readonly metodo = signal<MetodoValidacion | null>(null);
   readonly puedeContinuar = computed(() => this.cuit().replace(/\D/g, '').length === 11 && !this.acceso.cargando());
   readonly puedeValidar = computed(() => this.codigo().length === 6 && !this.acceso.cargando());
 
@@ -41,8 +43,13 @@ export class AccesoComponent {
   alContinuar(evento: Event): void {
     evento.preventDefault();
     if (!this.puedeContinuar()) return;
-    this.codigo.set('');
     this.acceso.identificar(this.cuit());
+  }
+
+  alElegirMetodo(metodo: MetodoValidacion): void {
+    this.codigo.set('');
+    this.metodo.set(metodo);
+    this.acceso.elegirMetodo(metodo);
   }
 
   alValidar(evento: Event): void {

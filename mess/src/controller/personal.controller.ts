@@ -199,6 +199,7 @@ export class PersonalController extends BaseController {
   
   */
 
+  // telefono: en la PWA llega la credencial WebAuthn del teléfono vinculado
   async getPersonaState(telefono: string, origen: ChatOrigin) {
     let res
     switch (origen) {         
@@ -207,7 +208,7 @@ export class PersonalController extends BaseController {
             res = await this.getPersonalQuery(telefono, 0)
             break;
       case ChatOrigin.PWA:
-        throw new ClientException('pendiente')
+        res = await this.getPersonalPwa(telefono)
         break;
       default:
         throw new ClientException(`Origen de chat no soportado: ${origen}`)
@@ -235,12 +236,33 @@ export class PersonalController extends BaseController {
       codigo = res[0].Codigo
       fullName = res[0].fullName
 
-      if (res[0].Telefono === telefono) {
+      if ((origen === ChatOrigin.PWA ? res[0].WebAuthn : res[0].Telefono) === telefono) {
         identificadorVinculado = true
       }
     }
 
     return { activo, stateData, PersonalSituacionRevistaSituacionId, firstName, fullName, codigo, identificadorVinculado, codigoPendiente: !!codigo }
+  }
+
+  // Persona de la PWA por la credencial de su teléfono vinculado. Codigo va en NULL: para tener sesión
+  // ya validó su identidad, no hay un código pendiente que la IA tenga que pedir
+  async getPersonalPwa(webAuthn: string) {
+    const usuario = BaseController.getUser(null)
+    const queryRunner = await dbServer.connection(usuario)
+    try {
+      return await queryRunner.query(
+        `SELECT auth.PersonalId, auth.WebAuthn, TRIM(per.PersonalNombre) name, CONCAT(TRIM(per.PersonalApellido),', ', TRIM(per.PersonalNombre)) fullName, cuit.PersonalCUITCUILCUIT cuit, NULL Codigo,
+        sitrev.PersonalSituacionRevistaSituacionId
+        FROM AsistenteAuth auth
+        JOIN Personal per ON per.PersonalId = auth.PersonalId
+        LEFT JOIN PersonalCUITCUIL cuit ON cuit.PersonalId = auth.PersonalId AND cuit.PersonalCUITCUILId =( SELECT MAX(cuitmax.PersonalCUITCUILId) FROM PersonalCUITCUIL cuitmax WHERE cuitmax.PersonalId = auth.PersonalId)
+        LEFT JOIN PersonalSituacionRevista sitrev ON sitrev.PersonalId = per.PersonalId AND sitrev.PersonalSituacionRevistaDesde<=@1 AND ISNULL(sitrev.PersonalSituacionRevistaHasta,'9999-12-31')>=CAST(@1 AS DATE)
+        WHERE auth.WebAuthn = @0 AND auth.IndActivo = 1`,
+        [webAuthn, new Date()]
+      )
+    } finally {
+      await queryRunner.release()
+    }
   }
 
   async getPersonalQuery(telefono: string, PersonalId: number) {
