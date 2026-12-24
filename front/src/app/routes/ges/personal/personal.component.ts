@@ -28,7 +28,7 @@ import { PersonalExencionesDrawerComponent } from '../personal-exenciones-drawer
 import { toSignal } from '@angular/core/rxjs-interop';
 // icons
 import { NzIconModule, provideNzIconsPatch } from 'ng-zorro-antd/icon';
-import { TagOutline, ClockCircleOutline, BankOutline, CarOutline, EnvironmentOutline, HomeOutline, EyeOutline, ContainerOutline, FolderViewOutline} from '@ant-design/icons-angular/icons';
+import { TagOutline, ClockCircleOutline, BankOutline, CarOutline, EnvironmentOutline, HomeOutline, EyeOutline, ContainerOutline, FolderViewOutline, StopOutline} from '@ant-design/icons-angular/icons';
 import { Selections } from '../../../shared/schemas/filtro';
 
 
@@ -44,7 +44,7 @@ import { Selections } from '../../../shared/schemas/filtro';
     DetallePersonaComponent, PersonalCategoriaDrawerComponent, PersonalBancoDrawerComponent, PersonalActaDrawerComponent,
     PersonalExencionesDrawerComponent, PersonalInconsistenciasComponent
   ],
-  providers: [AngularUtilService, ExcelExportService, provideNzIconsPatch([TagOutline, ClockCircleOutline, BankOutline, CarOutline, EnvironmentOutline, HomeOutline, EyeOutline, ContainerOutline, FolderViewOutline])],
+  providers: [AngularUtilService, ExcelExportService, provideNzIconsPatch([TagOutline, ClockCircleOutline, BankOutline, CarOutline, EnvironmentOutline, HomeOutline, EyeOutline, ContainerOutline, FolderViewOutline, StopOutline])],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 

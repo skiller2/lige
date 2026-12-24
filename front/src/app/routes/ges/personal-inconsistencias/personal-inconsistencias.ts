@@ -79,30 +79,35 @@ export class PersonalInconsistenciasComponent {
     defaultValue: []
   });
 
-  scrollEffect = effect(() => {
+  private readonly scrollEffect = effect(() => {
     const personalId = this.PersonalId();
     const grid = this.angularGrid();
-    const rows = this.gridData.value(); // Mantiene el efecto atento a la carga de datos
+    const rows = this.gridData.value(); // Hace que el efecto espere a que haya datos.
 
-    if (!personalId || !grid || !rows.length) return;
+    if (!personalId || !grid || rows.length === 0) return;
+
+    this.scrollToPersonal(this.angularGrid()!, personalId);
+  });
+
+  private scrollToPersonal(grid: AngularGridInstance, personalId = this.PersonalId()): void {
+    if (!personalId) return;
 
     const rowIndex = grid.dataView
       .getItems()
-      .findIndex(row => row.PersonalId == personalId);
+      .findIndex(row => Number(row.PersonalId) === personalId);
 
-    if (rowIndex === -1) return; // No está entre las filas visibles
-    // console.log('rowIndex: ', rowIndex);
-    
+    if (rowIndex < 0) return;
+
     grid.slickGrid.scrollRowToTop(rowIndex);
     grid.gridService.setSelectedRows([rowIndex]);
-    grid.slickGrid.scrollRowIntoView(rowIndex);
-  });
+  }
 
 
   async ngOnInit() {
 
     this.gridOptions = this.apiService.getDefaultGridOptions('.gridInconsistencias', this.detailViewRowCount, this.excelExportService, this.angularUtilService, this, RowDetailViewComponent)
     this.gridOptions.enableRowDetailView = false
+    this.gridOptions.enableSelection = true
     this.gridOptions.enableAutoSizeColumns = true
     this.gridOptions.fullWidthRows = true
     this.gridOptions.showFooterRow = true
@@ -121,7 +126,7 @@ export class PersonalInconsistenciasComponent {
     this.angularGrid.set(angularGrid.detail)
     this.angularGrid()!.dataView.onRowsChanged.subscribe((e, arg) => {
       totalRecords(this.angularGrid()!, 'ApellidoNombre')
-      
+      this.scrollToPersonal(this.angularGrid()!)
     })
     if (this.apiService.isMobile())
       this.angularGrid()!.gridService.hideColumnByIds([])

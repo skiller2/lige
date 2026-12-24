@@ -27,13 +27,25 @@
         nz-tooltip nzTooltipTitle="{{ 'app.icon.add' | i18n }}"><span nz-icon nzType="plus"
       nzTheme="outline"></span></button>
       <!-- btn  modify -->
-      <button nz-button nzType="default" [disabled]="personalId()? false : true"
-        [routerLink]="['/', 'ges', 'personal','editar']" nz-tooltip nzTooltipTitle="{{ 'app.icon.edit' | i18n }}"><span
-      nz-icon nzType="edit" nzTheme="outline"></span></button>
+      <button nz-button nzType="default" class="center-button" [disabled]="personalId()? false : true"
+        [routerLink]="['/', 'ges', 'personal','editar']" nz-tooltip nzTooltipTitle="{{ 'app.icon.edit' | i18n }}">
+        <span class="icon-overlay">
+          <span nz-icon nzType="edit" nzTheme="outline"></span>
+          @if(incPersonalId()){
+            <span nz-icon nzType="stop" nzTheme="outline" class="icon-overlay__stop"></span>
+          }
+        </span>
+      </button>
       <!-- btn  detalle -->
-      <button nz-button nzType="default" (click)="openDrawerforConsultDetalle()" [disabled]="personalId() == 0"
-        nz-tooltip nzTooltipTitle="{{ 'app.icon.people' | i18n }}"><span nz-icon nzType="user"
-      nzTheme="outline"></span></button>
+      <button nz-button nzType="default" class="center-button" (click)="openDrawerforConsultDetalle()" [disabled]="personalId() == 0"
+        nz-tooltip nzTooltipTitle="{{ 'app.icon.people' | i18n }}">
+        <span class="icon-overlay">
+          <span nz-icon nzType="user" nzTheme="outline"></span>
+          @if(incPersonalId()){
+            <span nz-icon nzType="stop" nzTheme="outline" class="icon-overlay__stop"></span>
+          }
+        </span>
+      </button>
       <!-- btn acta -->
       <button nz-button nzType="default" (click)="openDrawerforConsultActa()" [disabled]="personalId() == 0" nz-tooltip
         nzTooltipTitle="{{ 'app.acta' | i18n }}"><span nz-icon nzType="container" nzTheme="outline"></span></button>
