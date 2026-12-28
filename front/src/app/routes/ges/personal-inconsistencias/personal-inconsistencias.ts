@@ -35,6 +35,8 @@ export class PersonalInconsistenciasComponent {
   mes = input<number>(0)
   reload = input<number>(0)
   PersonalId = input<number>(0)
+  // Indica si la solapa está visible; al entrar se posiciona en la persona seleccionada
+  activo = input<boolean>(false)
 
   listOptions = signal<listOptionsT>({
     filtros: [],
@@ -79,14 +81,18 @@ export class PersonalInconsistenciasComponent {
     defaultValue: []
   });
 
-  private readonly scrollEffect = effect(() => {
+  private readonly scrollEffect = effect(async () => {
     const personalId = this.PersonalId();
+    const activo = this.activo();
     const grid = this.angularGrid();
     const rows = this.gridData.value(); // Hace que el efecto espere a que haya datos.
 
-    if (!personalId || !grid || rows.length === 0) return;
+    // Con la solapa oculta el scroll no se aplica; se posiciona al entrar
+    if (!activo || !personalId || !grid || rows.length === 0) return;
 
-    this.scrollToPersonal(this.angularGrid()!, personalId);
+    // Al mostrarse la solapa, la grilla toma su tamaño antes de posicionar
+    await grid.resizerService.resizeGrid();
+    this.scrollToPersonal(grid, personalId);
   });
 
   private scrollToPersonal(grid: AngularGridInstance, personalId = this.PersonalId()): void {
@@ -102,12 +108,10 @@ export class PersonalInconsistenciasComponent {
     grid.gridService.setSelectedRows([rowIndex]);
   }
 
-
   async ngOnInit() {
 
     this.gridOptions = this.apiService.getDefaultGridOptions('.gridInconsistencias', this.detailViewRowCount, this.excelExportService, this.angularUtilService, this, RowDetailViewComponent)
     this.gridOptions.enableRowDetailView = false
-    this.gridOptions.enableSelection = true
     this.gridOptions.enableAutoSizeColumns = true
     this.gridOptions.fullWidthRows = true
     this.gridOptions.showFooterRow = true
