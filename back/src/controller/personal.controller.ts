@@ -4,7 +4,7 @@ import { getConnection } from "../data-source.ts";
 import type { Response } from "express";
 import type { NextFunction } from "express";
 import { mkdirSync, renameSync, existsSync } from "node:fs";
-import { filtrosToSql, isOptions, orderToSQL } from "../impuestos-afip/filtros-utils/filtros.ts";
+import { filtrosToSql, isOptions, orderToSQL, getOptionsSINO } from "../impuestos-afip/filtros-utils/filtros.ts";
 import type { Options } from "../schemas/filtro.ts";
 import { habilitacionesController, domicilioController } from "../controller/controller.module.ts"
 import { FileUploadController } from "../controller/file-upload.controller.ts";
@@ -361,11 +361,14 @@ const columns: any[] = [
   },
   {
     name: "Inconsistencia",
-    type: "number",
+    type: "string",
     id: "Inconsistencia",
     field: "Inconsistencia",
     fieldName: "Inconsistencia",
-    searchType: "number",
+    searchType: "string",
+    formatter: 'collectionFormatter',
+    params: { collection: getOptionsSINO },
+    exportWithFormatter: true,
     sortable: true,
     searchHidden: true,
     hidden: true
@@ -939,6 +942,7 @@ export class PersonalController extends BaseController {
         act.TipoPersonalActaDescripcion,
         per.PersonalSexo,
         nac.NacionalidadDescripcion,
+        -- Mismas reglas que inconsistenciasListQuery (solapa Inconsistencias): '1' = Si, '0' = No
         CASE
           WHEN (sitrev.PersonalSituacionRevistaSituacionId IN (2,10) AND act.TipoPersonalActaCodigo NOT IN ('ALT','REI'))
             OR (sitrev.PersonalSituacionRevistaSituacionId = 3 AND act.TipoPersonalActaCodigo NOT IN ('BAJ','BD') AND sitrev.PersonalSituacionRevistaDesde >= DATEADD(YEAR, -5, GETDATE()))
@@ -950,8 +954,8 @@ export class PersonalController extends BaseController {
             OR (per.PersonalNroLegajo IS NULL AND act.ActaId IS NOT NULL)
             OR (perdom.NexoDomicilioId IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10))
             OR (rt.PersonalId IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10,12) AND sitrev.PersonalSituacionRevistaDesde <= DATEADD(MONTH, -2, GETDATE()))
-            OR (ing.PersonalFechaIngreso IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10,12)) THEN 1
-          ELSE 0
+            OR (ing.PersonalFechaIngreso IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10,12)) THEN '1'
+          ELSE '0'
         END AS Inconsistencia,
         1
 
@@ -1168,9 +1172,12 @@ LEFT JOIN(
             MAX(b.ActaFechaActa) AS MaxFecha
           FROM PersonalActa a
           JOIN Acta b ON b.ActaId = a.ActaId
+          WHERE a.TipoPersonalActaCodigo IN ('ALT','BAJ','REI','BD')
           GROUP BY a.PersonalId
         ) x ON x.PersonalId = a.PersonalId AND x.MaxFecha = b.ActaFechaActa
         JOIN TipoPersonalActa tip ON tip.TipoPersonalActaCodigo = a.TipoPersonalActaCodigo
+        -- Solo actas de alta/baja, igual que listPersonalQuery
+        WHERE a.TipoPersonalActaCodigo IN ('ALT','BAJ','REI','BD')
       ) act ON act.PersonalId = per.PersonalId
       LEFT JOIN (
         SELECT 

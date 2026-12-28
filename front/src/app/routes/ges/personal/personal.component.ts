@@ -175,7 +175,7 @@ export class PersonalComponent {
       const PersonalId = this.angularGrid.dataView.getItemByIdx(rowNum)?.PersonalId
       this.personalId.set(PersonalId)
 
-      if (this.angularGrid.dataView.getItemByIdx(rowNum)?.Inconsistencia) {
+      if (this.angularGrid.dataView.getItemByIdx(rowNum)?.Inconsistencia == '1') {
         this.incPersonalId.set(PersonalId)
       }else{
         this.incPersonalId.set(0)
@@ -279,7 +279,7 @@ export class PersonalComponent {
       if (typeof previousItemMetadata === 'object')
         meta = { columns: {}, ...previousItemMetadata(rowNumber) }
       
-      if (item?.Inconsistencia == 1)
+      if (item?.Inconsistencia == '1')
         meta.cssClasses = (meta.cssClasses ? meta.cssClasses + ' ' : '') + 'row-error'
       
       return meta
