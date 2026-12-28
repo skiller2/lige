@@ -7,25 +7,23 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { SearchService } from '../../../../services/search.service';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { applyEach, disabled, form, FormField, readonly, required, submit } from '@angular/forms/signals';
 import { EfectoSearchComponent } from "../../../../shared/efecto-search/efecto-search"
-import { Atributo, AtributoIngreso, EfectoAtributo, EfectoFormulario, EfectoIndividualAtributo, Rubro, Subrubro, UnidadMedida, Valor } from '../../../../shared/schemas/efecto.schemas';
-import { AtributoSearchComponent } from '../../../../shared/atributo-search/atributo-search';
-import { ValorSearchComponent } from '../../../../shared/valor-search/valor-search';
-
-// interface AtributoEfecto {
-//   EfectoEfectoIndividualAtributoIngresoId: number | null;
-//   EfectoAtributoAtributoIngresoId: number | null;
-//   EfectoAtributoIngresoValor: string;
-// }
+import { AtributoIngreso } from '../../../../shared/schemas/efecto.schemas';
+import { NzModalModule } from 'ng-zorro-antd/modal';
 
 interface Efecto {
   EfectoId: number | null;
   EfectoAtributoId: number;
   EfectoDescripcion: string;
-  atributos: EfectoAtributo[];
+  Cantidad: number,
+  atributos: Atributo[];
+}
+
+interface Atributo {
+  EfectoAtributoAtributoIngresoId: number | null,
+  EfectoAtributoValor: string,
 }
 
 @Component({
@@ -41,8 +39,6 @@ interface Efecto {
         NzSelectModule,
         FormField,
         EfectoSearchComponent,
-        AtributoSearchComponent,
-        ValorSearchComponent
     ],
     standalone: true,
 })
@@ -53,6 +49,7 @@ export class CargaEfectoFormComponent {
   ObjetivoId = input<number|null>(0);
   isLoading = signal(false)
   StockId = signal<number>(0)
+  isVisible = signal<boolean>(false)
 
   private apiService = inject(ApiService)
   private searchService = inject(SearchService)
@@ -61,13 +58,13 @@ export class CargaEfectoFormComponent {
     EfectoId: NaN,
     EfectoAtributoId: NaN,
     EfectoDescripcion: "",
+    Cantidad: NaN,
     atributos: []
   }
 
-  private readonly atributoDefault:EfectoAtributo = {
-    EfectoAtributoId: 0,
-    EfectoAtributoAtributoId: null,
-    EfectoAtributoValorId: NaN
+  private readonly atributoDefault:Atributo = {
+    EfectoAtributoAtributoIngresoId: NaN,
+    EfectoAtributoValor: '',
   }
 
   readonly efecto = signal<Efecto>({...this.efectoDefault});
@@ -75,14 +72,30 @@ export class CargaEfectoFormComponent {
     disabled(p, () => this.crudAccion() === 'R');
   })
 
-  readonly rubros = toSignal(this.searchService.getRubros(), { initialValue: [] });
-  // Catálogos de las filas de atributo/valor: se cargan una sola vez acá y se pasan a los selects de
-  // cada fila. Los valores vienen todos, con su AtributoId, y valor-search filtra por el atributo de
-  // su fila; igual que subrubro con rubro.
-  readonly atributos = toSignal(this.searchService.getAtributos(), { initialValue: [] });
-  readonly valores = toSignal(this.searchService.getValores(), { initialValue: [] });
-  readonly unidadesMedida = toSignal(this.searchService.getUnidadesMedida(), { initialValue: [] as UnidadMedida[] });
-  
+  readonly atributosIngresoCatalogo = toSignal(this.searchService.getAtributosIngreso(), { initialValue: [] as AtributoIngreso[] });
+  readonly atributosOpciones = computed(() =>
+    this.atributosIngresoCatalogo().map(a => ({
+      AtributoIngresoId: Number(a.AtributoIngresoId),
+      AtributoIngresoDescripcion: a.AtributoIngresoDescripcion,
+    }))
+  );
+
+  // readonly ubicaciones = resource({
+  //   params: () => ({ efectoId: this.field().EfectoId().value(), individualId: this.field().EfectoIndividualId().value(), ingreso: this.IndIngresoStock() }),
+  //   loader: async ({ params }) =>
+  //     params.efectoId
+  //       ? (await firstValueFrom(this.search.getEfectoUbicaciones(params.efectoId, params.individualId, params.ingreso))) ?? []
+  //       : [],
+  // });
+
+  // readonly relaciones = resource({
+  //   params: () => ({ efectoId: this.field().EfectoId().value(), individualId: this.field().EfectoIndividualId().value() }),
+  //   loader: async ({ params }) =>
+  //     params.efectoId
+  //       ? (await firstValueFrom(this.search.getEfectoRelaciones(params.efectoId, params.individualId))) ?? []
+  //       : [],
+  // });
+
   async ngOnInit() {}
   
   async onEfectoChange(event: any) {
@@ -93,10 +106,10 @@ export class CargaEfectoFormComponent {
     const atributosId = await firstValueFrom(this.apiService.getAtributosByEfecto(efectoId))
 
     if (atributosId.length) {
-      let structuredAtributos: EfectoAtributo[] = []
+      let structuredAtributos: Atributo[] = []
       for (let index = 0; index < atributosId.length; index++) {
         const newAtributo = structuredClone(this.atributoDefault)
-        newAtributo.EfectoAtributoAtributoId = atributosId[index]
+        newAtributo.EfectoAtributoAtributoIngresoId = atributosId[index]
         structuredAtributos.push(newAtributo)
       }
       this.efecto.update(m => ({
@@ -117,43 +130,48 @@ export class CargaEfectoFormComponent {
     this.efecto.update(m => ({
       ...m,
       atributos: m.atributos.map((atributo, i) =>
-        i === index ? { ...atributo, EfectoAtributoValorId: NaN } : atributo
+        i === index ? { ...atributo, EfectoAtributoValor: '' } : atributo
       ),
     }));
   }
 
   // Escuche el 1° Atributo
-  onChangeEfectoIndividual = effect(async () => {
-    const ValorId = this.efecto().atributos[0]?.EfectoAtributoValorId
+  async onValorSearch(index: number) {
+    if (index != 0) return
+    const Valor = this.efecto().atributos[0]?.EfectoAtributoValor
     
-    if (!ValorId) return
-    this.isLoading.set(true)
+    if (!Valor.length) return
+    // this.isLoading.set(true)
 
-    const AtributoId = this.efecto().atributos[0]?.EfectoAtributoAtributoId
+    const AtributoId = this.efecto().atributos[0]?.EfectoAtributoAtributoIngresoId
     const EfectoId = this.efecto().EfectoId
+    if (!AtributoId || !EfectoId) return
+
     // console.log('efectoId: ', EfectoId);
     // console.log('atributoId: ', AtributoId);
-    // console.log('valorId: ', ValorId);
+    // console.log('valor: ', Valor);
     let res:any = []
     try {
-      res = await firstValueFrom(this.apiService.getEfectosIndividualesByValorId({EfectoId,AtributoId,ValorId}))
+      res = await firstValueFrom(this.apiService.getEfectosIndividualesByValorId({EfectoId,AtributoId,Valor}))
+      console.log('res: ', res);
       if (res.length) {
-        this.StockId.set(res[0].StockId)
-        this.efecto.update(m => ({
-          ...m,
-          EfectoAtributoId: res[0].EfectoEfectoIndividualId
-        }));
+        this.isVisible.set(true)
+        // this.StockId.set(res[0].StockId)
+        // this.efecto.update(m => ({
+        //   ...m,
+        //   EfectoAtributoId: res[0].EfectoEfectoIndividualId
+        // }));
+
       } else {
-        this.StockId.set(0)
-        this.efecto.update(m => ({
-          ...m,
-          EfectoAtributoId: res[0].EfectoEfectoIndividualId
-        }));
+        // this.StockId.set(0)
+        // this.efecto.update(m => ({
+        //   ...m,
+        //   EfectoAtributoId: res[0].EfectoEfectoIndividualId
+        // }));
       }
     } catch (error) {}
-    // console.log('res: ', res);
-    this.isLoading.set(false)
-  })
+    // this.isLoading.set(false)
+  }
 
   addAtributo(e?: MouseEvent): void {
     e?.preventDefault();
@@ -169,7 +187,7 @@ export class CargaEfectoFormComponent {
   removeAtributo(index: number, e: MouseEvent): void {
     e.preventDefault();
 
-    if (this.efecto().atributos[index].EfectoAtributoId) {
+    if (this.efecto().atributos[index].EfectoAtributoAtributoIngresoId) {
       this.formEfecto().markAsDirty()
     }
 
@@ -201,5 +219,13 @@ export class CargaEfectoFormComponent {
   clearForm(){
     this.formEfecto().reset({...this.efectoDefault})
     this.StockId.set(0)
+  }
+
+  handleOk(): void {
+    this.isVisible.set(false);
+  }
+
+  handleCancel(): void {
+    this.isVisible.set(false);
   }
 }

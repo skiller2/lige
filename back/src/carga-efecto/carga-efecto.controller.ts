@@ -81,7 +81,7 @@ export class CargaEfectoController extends BaseController {
   }
 
   private async validarEfectoIndividualForm(
-    queryRunner: any, efectoId: number | null, individualDescripcion: string, atributos: any[]
+    queryRunner: any, efectoId: number | null, individualDescripcion: string, cantidad:number, atributos: any[]
   ) {
     const fieldErrors: any[] = [];
 
@@ -90,6 +90,9 @@ export class CargaEfectoController extends BaseController {
 
     if (individualDescripcion.length > 60)
       fieldErrors.push({ fieldTree: `EfectoDescripcion`, kind: 'server', message: `La descripción individual no puede superar los 60 caracteres (tiene ${individualDescripcion.length}).` })
+
+    if (!cantidad)
+      fieldErrors.push({ fieldTree: `Cantidad`, kind: 'server', message: `La Cantidad es obligatorio.` })
 
     const efecto = await queryRunner.query(`SELECT EfectoId FROM Efecto WHERE EfectoId = @0`, [efectoId]);
     if (!efecto.length)
@@ -109,11 +112,11 @@ export class CargaEfectoController extends BaseController {
     const atributosVistos = new Set<number>();
     for (const [idx, row] of atributos.entries()) {
       const nro = idx + 1;
-      const atributoId = Number(row?.EfectoAtributoAtributoId) || null;
+      const atributoId = Number(row?.EfectoAtributoAtributoIngresoId) || null;
       const valor = String(row?.EfectoAtributoValorId ?? '').replace(/\s+/g, ' ').trim();
 
       if (!atributoId) {
-        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoId`, kind: 'server', message: `Atributo #${nro}: debe seleccionar el atributo.` })
+        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoIngresoId`, kind: 'server', message: `Atributo #${nro}: debe seleccionar el atributo.` })
         continue;
       } else if (atributoIngresoIds.length && atributoIngresoIds.includes(atributoId)){ 
         atributoIngresoIds = atributoIngresoIds.filter(id => {id != atributoId})
@@ -127,7 +130,7 @@ export class CargaEfectoController extends BaseController {
       if (valor.length > 40)
         fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoValorId`, kind: 'server', message: `Atributo #${nro}: el valor no puede superar los 40 caracteres (tiene ${valor.length}).` })
       if (atributosVistos.has(atributoId))
-        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoId`, kind: 'server', message: `Atributo #${nro}: el atributo está repetido.` })
+        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoIngresoId`, kind: 'server', message: `Atributo #${nro}: el atributo está repetido.` })
         
       atributosVistos.add(atributoId);
     }
@@ -138,7 +141,7 @@ export class CargaEfectoController extends BaseController {
     //   `);
     //   const validos = new Set(existentes.map((row: any) => Number(row.AtributoIngresoId)));
     //   for (const atributoId of atributosVistos)
-    //     if (!validos.has(atributoId)) fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoId`, kind: 'server', message: `No existe el atributo de ingreso ${atributoId}.` })
+    //     if (!validos.has(atributoId)) fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoIngresoId`, kind: 'server', message: `No existe el atributo de ingreso ${atributoId}.` })
     // }
 
     if (fieldErrors.length){
@@ -154,6 +157,7 @@ export class CargaEfectoController extends BaseController {
   async addEfectoIndividual(req: any, res: Response, next: NextFunction) {
     const EfectoId = req.body.EfectoId;
     const EfectoDescripcion = req.body.EfectoDescripcion;
+    const Cantidad = req.body.Cantidad;
     const atributos = req.body.atributos;
     const ObjetivoId = req.body.ObjetivoId;
     const queryRunner = await getConnection(res.locals.userName);
@@ -164,7 +168,7 @@ export class CargaEfectoController extends BaseController {
       let StockId = req.body.StockId; 
       let EfectoAtributoId = req.body.EfectoAtributoId;
 
-      await this.validarEfectoIndividualForm(queryRunner, EfectoId, EfectoDescripcion, atributos)
+      await this.validarEfectoIndividualForm(queryRunner, EfectoId, EfectoDescripcion, Cantidad, atributos)
       
       if (!EfectoAtributoId) {
         
@@ -184,7 +188,7 @@ export class CargaEfectoController extends BaseController {
         
       }
 
-      const efectos = [{StockId: (StockId? StockId : 102), EfectoId:EfectoId, EfectoIndividualId:EfectoAtributoId, Cantidad:0, Usado:0}]
+      const efectos = [{StockId: (StockId? StockId : 102), EfectoId:EfectoId, EfectoIndividualId:EfectoAtributoId, Cantidad:Cantidad, Usado:0}]
       const movimientoCodigo = await movimientoStockController.insertMovimiento(queryRunner, req, res, null, null, ObjetivoId, null, '', now, efectos, null, null, !StockId, now, usuario, ip);
 
       if (StockId) {
@@ -204,17 +208,37 @@ export class CargaEfectoController extends BaseController {
   async getEfectoIndividual(req: any, res: Response, next: NextFunction) {
     const EfectoId = req.body.EfectoId;
     const AtributoId = req.body.AtributoId;
-    const ValorId = req.body.ValorId;
+    const Valor = req.body.Valor;
     const queryRunner = await getConnection(res.locals.userName);
     try {
       const list = await queryRunner.query(`
-        SELECT eei.EfectoId, eei.EfectoEfectoIndividualId, stk.StockId, stk.StockStock
-        FROM EfectoAtributo ea
-        LEFT JOIN EfectoEfectoIndividual eei ON eei.EfectoId = ea.EfectoId
-        LEFT JOIN EfectoEfectoIndividualAtributoIngreso eeiai ON eeiai.EfectoId = eei.EfectoId AND eeiai.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
-        LEFT JOIN StockReal stk ON stk.EfectoId = eei.EfectoId AND stk.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
-        WHERE ea.EfectoId = @0 AND ea.EfectoAtributoAtributoId = @1 AND ea.EfectoAtributoValorId = @2 AND stk.StockStock > 0
-      `,[EfectoId, AtributoId, ValorId]);
+        SELECT 
+          eei.EfectoId, 
+          eei.EfectoEfectoIndividualId,
+          ei.EfectoEfectoIndividualDescripcion,
+          stk.StockId,
+          stk.StockStock
+        FROM EfectoEfectoIndividualAtributoIngreso eei
+        INNER JOIN EfectoEfectoIndividual ei ON ei.EfectoId = eei.EfectoId AND ei.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
+        INNER JOIN StockReal stk ON stk.EfectoId = eei.EfectoId AND stk.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
+        WHERE eei.EfectoId = @0
+          AND eei.EfectoAtributoAtributoIngresoId = @1
+          AND eei.EfectoAtributoIngresoValor LIKE @2
+          AND stk.StockStock > 0;
+      `,[EfectoId, AtributoId, `%${Valor}%`]);
+
+      if (list.length) {
+        const EfectoEfectoIndividualId = list[0].EfectoEfectoIndividualId
+        const Atributos = await queryRunner.query(`
+          SELECT 
+            eei.EfectoAtributoAtributoIngresoId,
+            eei.EfectoAtributoIngresoValor
+          FROM EfectoEfectoIndividualAtributoIngreso eei
+          WHERE eei.EfectoId = @0 AND eei.EfectoEfectoIndividualId = @1
+        `,[EfectoId, EfectoEfectoIndividualId]);
+
+        list[0].atributos = Atributos
+      }
       
       this.jsonRes(list, res);
     } catch (error) {
