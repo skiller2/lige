@@ -719,13 +719,13 @@ export class PersonalController extends BaseController {
     //    const dia = fechaActual.getDate();
     const mes = fechaActual.getMonth() + 1; // Agrega 1 porque los meses se indexan desde 0 (0 = enero)
     const anio = fechaActual.getFullYear();
-    const mails = await queryRunner.query('SELECT ema.PersonalEmailEmail, ema.PersonalId FROM PersonalEmail ema WHERE ema.PersonalEmailInactivo <> 1 AND ema.PersonalId=@0', [PersonalId])
-    const estudios = await queryRunner.query(`SELECT TOP 1 tip.TipoEstudioId, tip.TipoEstudioDescripcion, est.PersonalEstudioTitulo, est.PersonalEstudioOtorgado, est.PersonalEstudioHasta AS PersonalEstudioVencimiento FROM PersonalEstudio est 
+    try {
+      const mails = await queryRunner.query('SELECT ema.PersonalEmailEmail, ema.PersonalId FROM PersonalEmail ema WHERE ema.PersonalEmailInactivo <> 1 AND ema.PersonalId=@0', [PersonalId])
+      const estudios = await queryRunner.query(`SELECT TOP 1 tip.TipoEstudioId, tip.TipoEstudioDescripcion, est.PersonalEstudioTitulo, est.PersonalEstudioOtorgado, est.PersonalEstudioHasta AS PersonalEstudioVencimiento FROM PersonalEstudio est
       JOIN TipoEstudio tip ON tip.TipoEstudioId = est.TipoEstudioId
       WHERE est.PersonalId=@0 AND est.EstadoEstudioId = 2
       ORDER BY tip.TipoEstudioId DESC `, [PersonalId])
-    queryRunner
-      .query(
+      const records: Array<PersonaObj> = await queryRunner.query(
         `SELECT TOP 1 per.PersonalId, cuit.PersonalCUITCUILCUIT, docFoto.DocumentoNombreArchivo AS DocumentoImagenFotoBlobNombreArchivo, categ.CategoriaPersonalDescripcion, cat.PersonalCategoriaId,
         per.PersonalNombre, per.PersonalApellido, per.PersonalFechaNacimiento, ing.PersonalFechaIngreso, per.PersonalNroLegajo, ing.PersonalFechaBaja,
         ISNULL(docFoto.DocumentoId, 0) PersonalFotoDocumentoId,
@@ -763,39 +763,41 @@ export class PersonalController extends BaseController {
         WHERE per.PersonalId = @0`,
         [PersonalId, anio, mes]
       )
-      .then(async (records: Array<PersonaObj>) => {
-        if (records.length == 0) throw new ClientException("No se localizó la persona");
 
-        let FechaHasta = new Date();
-        FechaHasta.setFullYear(FechaHasta.getFullYear() + 1);
+      if (records.length == 0) throw new ClientException("No se localizó la persona");
 
-        const personaData = records[0];
-        personaData.NRO_EMPRESA = process.env.NRO_EMPRESA_PBA
-          ? process.env.NRO_EMPRESA_PBA
+      let FechaHasta = new Date();
+      FechaHasta.setFullYear(FechaHasta.getFullYear() + 1);
+
+      const personaData = records[0];
+      personaData.NRO_EMPRESA = process.env.NRO_EMPRESA_PBA
+        ? process.env.NRO_EMPRESA_PBA
+        : "";
+      //        personaData.PersonalCUITCUILCUIT = (personaData.PersonalCUITCUILCUIT) ? `${personaData.PersonalCUITCUILCUIT}` : "Sin registrar"
+      personaData.PersonalCUITCUILCUIT =
+        personaData.PersonalCUITCUILCUIT != null
+          ? personaData.PersonalCUITCUILCUIT
           : "";
-        //        personaData.PersonalCUITCUILCUIT = (personaData.PersonalCUITCUILCUIT) ? `${personaData.PersonalCUITCUILCUIT}` : "Sin registrar"
-        personaData.PersonalCUITCUILCUIT =
-          personaData.PersonalCUITCUILCUIT != null
-            ? personaData.PersonalCUITCUILCUIT
-            : "";
-        personaData.DNI =
-          String(personaData.PersonalCUITCUILCUIT).length > 10
-            ? String(personaData.PersonalCUITCUILCUIT).substring(2, 10)
-            : "";
-        personaData.FechaDesde = new Date();
-        personaData.FechaHasta = FechaHasta;
+      personaData.DNI =
+        String(personaData.PersonalCUITCUILCUIT).length > 10
+          ? String(personaData.PersonalCUITCUILCUIT).substring(2, 10)
+          : "";
+      personaData.FechaDesde = new Date();
+      personaData.FechaHasta = FechaHasta;
 
-        personaData.mails = mails;
-        personaData.estudios = (estudios[0]) ? `${String(estudios[0].TipoEstudioDescripcion).trim()} ${String(estudios[0].PersonalEstudioTitulo).trim()}` : 'Sin registro'
+      personaData.mails = mails;
+      personaData.estudios = (estudios[0]) ? `${String(estudios[0].TipoEstudioDescripcion).trim()} ${String(estudios[0].PersonalEstudioTitulo).trim()}` : 'Sin registro'
 
+      // Inconsistencia actual, con las mismas reglas que la solapa Inconsistencias
+      const inconsistencias = await this.inconsistenciasListQuery(queryRunner, '1=1', '', Number(PersonalId))
+      personaData.Inconsistencia = inconsistencias[0]?.inconsistencias ?? null
 
-        await queryRunner.release()
-
-        this.jsonRes(personaData, res);
-      })
-      .catch((error) => {
-        return next(error)
-      });
+      this.jsonRes(personaData, res);
+    } catch (error) {
+      return next(error)
+    } finally {
+      await queryRunner.release()
+    }
   }
 
   async getTelefonosPorPersona(PersonalId: string, res: Response, next: NextFunction) {
@@ -1098,7 +1100,7 @@ LEFT JOIN(
     }
   }
 
-  private async inconsistenciasListQuery(queryRunner: any, filterSql: any, orderBy: any) {
+  private async inconsistenciasListQuery(queryRunner: any, filterSql: any, orderBy: any, PersonalId: number | null = null) {
     return await queryRunner.query(`
      SELECT
         ROW_NUMBER() OVER (ORDER BY per.PersonalId) AS id,
@@ -1224,8 +1226,9 @@ LEFT JOIN(
       OR (bot.PersonalId IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10,12) AND sitrev.PersonalSituacionRevistaDesde <= DATEADD(MONTH, -2, GETDATE()))
       OR (ing.PersonalFechaIngreso IS NULL AND sitrev.PersonalSituacionRevistaSituacionId IN (2,10,12)) )
       AND (${filterSql})
+      ${PersonalId ? 'AND per.PersonalId = @0' : ''}
       ${orderBy}
-    `)
+    `, [PersonalId])
   }
 
   async getInconsistenciasGridList(req: any, res: Response, next: NextFunction) {
@@ -2739,6 +2742,10 @@ LEFT JOIN(
       data.familiares = familiares
       data.habilitacion = habilitacion
       data.beneficiarios = beneficiarios
+
+      // Inconsistencia actual, con las mismas reglas que la solapa Inconsistencias
+      const inconsistencias = await this.inconsistenciasListQuery(queryRunner, '1=1', '', Number(personalId))
+      data.Inconsistencia = inconsistencias[0]?.inconsistencias ?? null
 
       this.jsonRes(data, res);
     } catch (error) {

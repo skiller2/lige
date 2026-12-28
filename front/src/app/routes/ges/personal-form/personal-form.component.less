@@ -88,6 +88,26 @@
     padding: 6px 0;
 }
 
+// Marca de agua diagonal; sticky con altura 0 para que acompañe el scroll sin ocupar lugar
+.marca-agua-inconsistencias {
+    position: sticky;
+    top: 45%;
+    height: 0;
+    overflow: visible;
+    z-index: 10;
+    text-align: center;
+    pointer-events: none;
+
+    span {
+        display: inline-block;
+        transform: rotate(-30deg);
+        font-size: 56px;
+        font-weight: bold;
+        white-space: nowrap;
+        color: rgba(255, 0, 0, 0.18);
+    }
+}
+
 .ubicacion-legajo-history-popover th {
     position: sticky;
     top: 0;

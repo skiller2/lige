@@ -2,6 +2,12 @@
   (nzOnClose)="closeDrawer()" [nzZIndex]="11000">
   <ng-container *nzDrawerContent>
     @if ((personalDetalle$ | async); as personalDetalle){
+      @if (personalDetalle.Inconsistencia) {
+      <!-- Marca de agua: la persona tiene inconsistencias -->
+      <div class="detalle-persona-marca-agua">
+        <span>Legajo presenta inconsistencias</span>
+      </div>
+      }
       <div nz-row>
         <div nz-col nzFlex="100px" class="app-foto-container">
           <app-image-loader class="app-foto" [src]="'api/file-upload/downloadFile/'+personalDetalle.PersonalFotoDocumentoId+'/Documento/image'" fallback="./assets/dummy-person-image.jpg"/>

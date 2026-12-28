@@ -105,6 +105,7 @@ export class PersonalFormComponent {
   horasPactadasHistory = signal<any[]>([])
   personalId = model<number>(0);
   readonly = input<boolean>(false);
+  inconsistencia = signal<string>('')
   urlUpload = '/api/personal/upload'
   uploading$ = new BehaviorSubject({ loading: false, event: null })
 
@@ -289,6 +290,8 @@ export class PersonalFormComponent {
     if (this.personalId()) {
       let infoPersonal = await firstValueFrom(this.searchService.getPersonalInfoById(this.personalId()))
       // console.log('infoPersonal: ', infoPersonal);
+      // Descripción de la inconsistencia para la marca de agua
+      this.inconsistencia.set(infoPersonal.Inconsistencia ?? '')
       if (!infoPersonal.telefonos.length) infoPersonal.telefonos = [structuredClone(this.objTelefono)]
       if (!infoPersonal.estudios.length) infoPersonal.estudios = [structuredClone(this.objEstudio)]
       if (!infoPersonal.familiares.length) infoPersonal.familiares = [structuredClone(this.objFamiliar)]

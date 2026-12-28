@@ -1,4 +1,10 @@
 <form (ngSubmit)="save()">
+  @if (inconsistencia()) {
+  <!-- Marca de agua: la persona tiene inconsistencias -->
+  <div class="marca-agua-inconsistencias">
+    <span>Legajo presenta inconsistencias</span>
+  </div>
+  }
   <br>
   <fieldset [disabled]=this.formParametroPersonal().disabled()>
 

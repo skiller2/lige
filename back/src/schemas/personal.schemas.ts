@@ -14,6 +14,7 @@ export interface PersonaObj {
     FechaHasta: Date
     mails: string[]
     estudios: string
+    Inconsistencia?: string | null
 }
 
 export interface ResponseBySearch {
