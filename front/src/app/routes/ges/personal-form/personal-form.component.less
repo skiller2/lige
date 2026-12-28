@@ -88,14 +88,13 @@
     padding: 6px 0;
 }
 
-// Marca de agua diagonal; sticky con altura 0 para que acompañe el scroll sin ocupar lugar
+// Marca de agua diagonal; fija en el centro de la pantalla para que acompañe el scroll
 .marca-agua-inconsistencias {
-    position: sticky;
-    top: 45%;
-    height: 0;
-    overflow: visible;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
     z-index: 10;
-    text-align: center;
     pointer-events: none;
 
     span {
