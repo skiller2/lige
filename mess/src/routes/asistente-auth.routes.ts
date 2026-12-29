@@ -25,7 +25,7 @@ asistenteAuthRouter.post(`${base}/operacion`, [], (req, res, next) => {
   asistenteAuthController.ejecutarOperacion(req, res, next);
 });
 
-asistenteAuthRouter.post(`${base}/identificar`, [], (req, res, next) => {
+asistenteAuthRouter.get(`${base}/identificar`, [], (req, res, next) => {
   asistenteAuthController.identificar(req, res, next);
 });
 
@@ -41,7 +41,7 @@ asistenteAuthRouter.post(`${base}/rostro`, [], (req, res, next) => {
   asistenteAuthController.rostro(req, res, next);
 });
 
-asistenteAuthRouter.post(`${base}/vincular/opciones`, [], (req, res, next) => {
+asistenteAuthRouter.get(`${base}/vincular/opciones`, [], (req, res, next) => {
   asistenteAuthController.opcionesVincular(req, res, next);
 });
 
@@ -49,7 +49,7 @@ asistenteAuthRouter.post(`${base}/vincular`, [], (req, res, next) => {
   asistenteAuthController.vincular(req, res, next);
 });
 
-asistenteAuthRouter.post(`${base}/autenticar/opciones`, [], (req, res, next) => {
+asistenteAuthRouter.get(`${base}/autenticar/opciones`, [], (req, res, next) => {
   asistenteAuthController.opcionesAutenticar(req, res, next);
 });
 

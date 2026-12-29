@@ -27,7 +27,7 @@ export class AccesoComponent {
     this.cuit.set((evento.target as HTMLInputElement).value);
   }
 
-  // Al salir del campo: 20123456789 -> 20-12345678-9 (mess saca los guiones al recibirlo)
+  // Al salir del campo: 20123456789 -> 20-12345678-9 (solo para mostrarlo: a mess se manda sin guiones)
   alSalirCuit(): void {
     const numeros = this.cuit().replace(/\D/g, '');
     if (numeros.length === 11) this.cuit.set(`${numeros.slice(0, 2)}-${numeros.slice(2, 10)}-${numeros.slice(10)}`);
@@ -43,7 +43,7 @@ export class AccesoComponent {
   alContinuar(evento: Event): void {
     evento.preventDefault();
     if (!this.puedeContinuar()) return;
-    this.acceso.identificar(this.cuit());
+    this.acceso.identificar(this.cuit().replace(/\D/g, ''));
   }
 
   alElegirMetodo(metodo: MetodoValidacion): void {

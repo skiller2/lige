@@ -52,7 +52,7 @@ const COOKIE_SESION = 'asistente-sesion'
 const ALGORITMOS_WEBAUTHN = [-7]
 // Tamaño de las columnas PublicKey y WebAuthn de AsistenteAuth
 const LARGO_MAXIMO_CREDENCIAL = 255
-const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'strict' as const, path: '/mess/api' }
+const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'strict' as const, path: '/' }
 
 type PasoProceso = 'cara' | 'vincular' | 'autenticar'
 
@@ -269,11 +269,11 @@ export class AsistenteAuthController extends BaseController {
     return rows[0]
   }
 
-  // Validaciones comunes a los pasos que reciben el CUIT: devuelve la persona y su fila de AsistenteAuth (si existe).
+  // Validaciones comunes a los pasos que reciben el CUIT (11 números, sin guiones): devuelve la persona y su fila de AsistenteAuth (si existe).
   // Telefono queda vacío si no terminó el registro en el bot: solo hace falta para mandar el código
   private async validarPersona(queryRunner: any, cuitRecibido: any) {
-    const cuit = String(cuitRecibido ?? '').replace(/\D/g, '')
-    if (cuit.length !== 11)
+    const cuit = String(cuitRecibido ?? '')
+    if (!/^\d{11}$/.test(cuit))
       throw new ClientException('Ingresá un CUIT válido de 11 números.')
 
     const personas = await this.buscarPersona(queryRunner, cuit)
@@ -311,7 +311,7 @@ export class AsistenteAuthController extends BaseController {
     const usuario = 'anon'
     const queryRunner = await dbServer.connection(usuario)
     try {
-      const { cuit, PersonalId, nombre, auth } = await this.validarPersona(queryRunner, req.body?.cuit)
+      const { cuit, PersonalId, nombre, auth } = await this.validarPersona(queryRunner, req.query.cuit)
 
       // El nombre se devuelve recién al terminar el ingreso: con solo un CUIT no se puede saber de quién es
       if (await this.requiereValidacion(queryRunner, auth)) {

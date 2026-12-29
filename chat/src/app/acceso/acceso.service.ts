@@ -35,7 +35,8 @@ export class AccesoService {
   private readonly _paso = signal<PasoAcceso>('inicio');
   readonly paso = this._paso.asReadonly();
 
-  private readonly _cuit = signal(localStorage.getItem(CLAVE_CUIT) ?? '');
+  // Siempre sin guiones, como lo espera mess (en el teléfono puede haber quedado guardado con guiones)
+  private readonly _cuit = signal((localStorage.getItem(CLAVE_CUIT) ?? '').replace(/\D/g, ''));
   readonly cuit = this._cuit.asReadonly();
 
   private readonly _telefonoOculto = signal('');
@@ -103,7 +104,7 @@ export class AccesoService {
     this._error.set('');
     this._cuit.set(cuit);
     try {
-      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/identificar', { cuit }));
+      const res: any = await firstValueFrom(this.http.get('mess/api/asistente-auth/identificar', { params: { cuit } }));
       const data = res?.data;
       if (data?.paso === 'autenticar') await this.pedirAutenticacion();
       else this._paso.set('metodo');
@@ -206,7 +207,7 @@ export class AccesoService {
     this._cargando.set(true);
     this._error.set('');
     try {
-      const pedido: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/vincular/opciones', {}));
+      const pedido: any = await firstValueFrom(this.http.get('mess/api/asistente-auth/vincular/opciones'));
       if (!pedido?.data?.opciones) {
         this.terminar(pedido?.data);
         return;
@@ -227,7 +228,7 @@ export class AccesoService {
     this._cargando.set(true);
     this._error.set('');
     try {
-      const pedido: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/autenticar/opciones', {}));
+      const pedido: any = await firstValueFrom(this.http.get('mess/api/asistente-auth/autenticar/opciones'));
       if (!pedido?.data?.opciones) {
         this.terminar(pedido?.data);
         return;
