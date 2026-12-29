@@ -722,6 +722,8 @@ export class ChatBotController extends BaseController {
   async chatAgentProcess(chatId: string, message: string, data: any, origen: ChatOrigin, PersonalIdSesion?: number, telefonoSesion?: string) {
     let recall = false
     let vuelta = 0
+    // Con texto, se envía a la persona y se cierra la sesión
+    let mensajeCierre = ''
     const usuario = ""
     const queryRunner = await dbServer.connection(usuario)
 
@@ -789,9 +791,14 @@ export class ChatBotController extends BaseController {
                 output = await personalController.getPersonaState(telefono, origen)
                 break;
               }
-              case 'delTelefonoPersona':
-                output = await personalController.delTelefonoPersona(chatId)
+              case 'delTelefonoPersona': {
+                // En la app el chatId no es un teléfono: se busca el registrado
+                const telefonoRegistrado = origen === ChatOrigin.PWA ? await this.telefonoPwa(personalId) : chatId
+                await personalController.delTelefonoPersona(telefonoRegistrado)
+                output = { response: 'OK' }
+                mensajeCierre = 'Listo, tu teléfono quedó desvinculado. Cuando quieras volver a usar el asistente, escribí en el chat de WhatsApp para volver a vincular tu número.'
                 break;
+              }
               case 'removeCode':
                 output = await personalController.removeCode(chatId)
                 break;
@@ -1061,7 +1068,14 @@ export class ChatBotController extends BaseController {
             botServer.iaHistorial[chatId].timestamp = Date.now()
 
           }
-          recall = true
+          if (mensajeCierre) {
+            // Se cierra sin volver a llamar a la IA: el próximo mensaje empieza en AUTH
+            const historial = botServer.iaHistorial[chatId]
+            historial.msgs.push({ id: historial.msgs.length, role: ChatRole.ASSISTANT, content: mensajeCierre, agent: historial.agent, debug: false, fecha: new Date() })
+            historial.finished = true
+          } else {
+            recall = true
+          }
         }
       } while (recall);
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
