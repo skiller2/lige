@@ -412,8 +412,8 @@ export class ChatBotController extends BaseController {
         const toolsBase = basePrompt[0].IaTools ? JSON.parse(basePrompt[0].IaTools) : []
         const toolsAgente = rows[0].IaTools ? JSON.parse(rows[0].IaTools) : []
         rows[0].IaTools = JSON.stringify([...toolsBase, ...toolsAgente])
-        console.log('Combined prompt:', rows[0].Prompt)
-        console.info('Combined IaTools:', rows[0].IaTools)
+        // console.log('Combined prompt:', rows[0].Prompt)
+        // console.info('Combined IaTools:', rows[0].IaTools)
       }
     }
     // Fecha y hora actual para que la IA calcule fechas relativas y períodos
@@ -777,7 +777,7 @@ export class ChatBotController extends BaseController {
 
           for (const tool of responseIA.message.tool_calls) {
             const args = (typeof tool.function.arguments === 'string') ? JSON.parse(tool.function.arguments) : tool.function.arguments
-            console.log(`[IA][${chatId}] Tool call: ${tool.function.name}(${JSON.stringify(tool.function.arguments)})`)
+            // console.log(`[IA][${chatId}] Tool call: ${tool.function.name}(${JSON.stringify(tool.function.arguments)})`)
             let output = {}
 
             switch (tool.function.name) {

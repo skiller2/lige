@@ -2,7 +2,7 @@ import { infoRouter } from "../info/info.routes.ts";
 import { WebServer } from "../server.ts";
 import { personalRouter } from "./personal.routes.ts";
 import { documentosRouter } from "./documentos.routes.ts";
-import { chatBotRouter } from "./chatbot.routes.ts";
+import { chatBotRouter } from "./chatBot.routes.ts";
 import { asistenciaRouter } from "./asistencia.routes.ts";
 import { asistenteAuthRouter } from "./asistente-auth.routes.ts";
 
