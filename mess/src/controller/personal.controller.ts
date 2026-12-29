@@ -6,7 +6,7 @@ import { chatBotController } from "./controller.module.ts";
 import { ChatOrigin } from "./chat.origin.enum.ts";
 
 // Mensaje con el que se dispara la IA cuando la persona termina la validación de identidad en la web
-const MENSAJE_IDENTIDAD_VALIDADA = 'La persona completó la validación de identidad en la web. Consultá getPersonaState y pedile el código de verificación.'
+const MENSAJE_IDENTIDAD_VALIDADA = 'La web le mostró a la persona un código de verificación. El registro del teléfono todavía no está completo. Consultá getPersonaState y pedile que pegue el código en este chat.'
 
 export class PersonalController extends BaseController {
   async setPersonalAdelanto(personalId: any, anio: any, mes: any, monto: number) {
