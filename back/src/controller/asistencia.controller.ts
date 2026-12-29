@@ -789,6 +789,8 @@ export class AsistenciaController extends BaseController {
 	med.PersonalLicenciaDiagnosticoMedicoFechaDiagnostico,
   lic.PersonalLicenciaTipoAsociadoId,
   lic.PersonalLicenciaCategoriaPersonalId,
+  lic.DescontarAPersonalId,
+  licimp.PersonalLicenciaAplicaPeriodoId,
 
     1
     FROM PersonalLicencia lic 

@@ -16,9 +16,11 @@ export class IngresoAsistenciaAdministrativosArt42Controller extends BaseControl
     let ip = this.getRemoteAddress(req)
     let usuario = res.locals.userName
     let tipo_movimiento_id = 0
-    const tipo_movimiento_id_normadmi = Number(process.env.MOV_ASISTENCIA_ADMINISTRA)
+    const tipo_movimiento_id_normadmi  = Number(process.env.MOV_ASISTENCIA_ADMINISTRA)
     const tipo_movimiento_id_art42vigi = Number(process.env.MOV_ART42VIGI)
     const tipo_movimiento_id_art42admi = Number(process.env.MOV_ART42ADMI)
+    const tipo_movimiento_id_descuento = 31  //Para descontarle a una persona el importe de licencia de otra
+
     const queryRunner = await getConnection(res.locals.userName);
     let EventoLogCodigo = 0
     try {
@@ -54,11 +56,6 @@ export class IngresoAsistenciaAdministrativosArt42Controller extends BaseControl
       if (mes > 12 || mes < 1 || isNaN(mes))
         throw new ClientException(`Mes ${mes} no válido `)
 
-
-
-
-
-
       await queryRunner.startTransaction();
 
 
@@ -68,8 +65,8 @@ export class IngresoAsistenciaAdministrativosArt42Controller extends BaseControl
         `DELETE FROM lige.dbo.liqmamovimientos WHERE periodo_id=@0 AND tipo_movimiento_id=@1 `, [periodo_id, tipo_movimiento_id_art42vigi])
       await queryRunner.query(
         `DELETE FROM lige.dbo.liqmamovimientos WHERE periodo_id=@0 AND tipo_movimiento_id=@1 `, [periodo_id, tipo_movimiento_id_art42admi])
-
-
+      await queryRunner.query(
+        `DELETE FROM lige.dbo.liqmamovimientos WHERE periodo_id=@0 AND tipo_movimiento_id=@1 `, [periodo_id, tipo_movimiento_id_descuento])
 
       const result = await AsistenciaController.getAsistenciaAdminArt42(anio, mes, queryRunner, [], null, false, false)
       let cntLincencias = 0
@@ -90,8 +87,8 @@ export class IngresoAsistenciaAdministrativosArt42Controller extends BaseControl
 
         await queryRunner.query(
           `INSERT INTO lige.dbo.liqmamovimientos (movimiento_id, periodo_id, tipo_movimiento_id, fecha, detalle, objetivo_id, persona_id, importe, horas, tipo_asociado_id, categoria_personal_id,
-             aud_usuario_ins, aud_ip_ins, aud_fecha_ins, aud_usuario_mod, aud_ip_mod, aud_fecha_mod)
-              VALUES(@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @13,@14,@15,@16)
+             aud_usuario_ins, aud_ip_ins, aud_fecha_ins, aud_usuario_mod, aud_ip_mod, aud_fecha_mod,tipocuenta_id)
+              VALUES(@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @13,@14,@15,@16,@17)
                      `,
           [
             ++movimiento_id,
@@ -106,8 +103,52 @@ export class IngresoAsistenciaAdministrativosArt42Controller extends BaseControl
             row.PersonalLicenciaTipoAsociadoId,
             row.PersonalLicenciaCategoriaPersonalId,
             usuario, ip, fechaActual, usuario, ip, fechaActual,
+            'G'
           ]
         );
+
+        await queryRunner.query(
+          `UPDATE PersonalLicenciaAplicaPeriodo SET MovimientoIdPersonal=@0 WHERE PersonalLicenciaAplicaPeriodoId=@1 AND PersonalId=@2 AND PersonalLicenciaId=@3 `,
+          [
+            movimiento_id,
+            row.PersonalLicenciaAplicaPeriodoId,
+            row.PersonalId,
+            row.PersonalLicenciaId
+          ])
+
+        if (row.DescontarAPersonalId > 0) {
+          const detalle = `Art42 (${row.NombreCompleto} ${row.PersonalLicenciaId}) horas ${row.PersonalLicenciaAplicaPeriodoHorasMensuales}, Categoría ${row.CategoriaPersonalDescripcion.trim()}, ${row.TipoInasistenciaDescripcion.trim()} `
+          await queryRunner.query(
+            `INSERT INTO lige.dbo.liqmamovimientos (movimiento_id, periodo_id, tipo_movimiento_id, fecha, detalle, objetivo_id, persona_id, importe, horas, tipo_asociado_id, categoria_personal_id,
+             aud_usuario_ins, aud_ip_ins, aud_fecha_ins, aud_usuario_mod, aud_ip_mod, aud_fecha_mod, tipocuenta_id)
+              VALUES(@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10, @11, @12, @13,@14,@15,@16,17)
+                     `,
+            [
+              ++movimiento_id,
+              periodo_id,
+              tipo_movimiento_id_descuento,
+              fechaActual,
+              detalle,
+              null,
+              row.DescontarAPersonalId,
+              Number(row.total),
+              row.PersonalLicenciaAplicaPeriodoHorasMensuales,
+              row.PersonalLicenciaTipoAsociadoId,
+              row.PersonalLicenciaCategoriaPersonalId,
+              usuario, ip, fechaActual, usuario, ip, fechaActual,
+              'C'
+            ]
+          );
+
+          await queryRunner.query(
+            `UPDATE PersonalLicenciaAplicaPeriodo SET MovimientoIdDescontarA=@0 WHERE PersonalLicenciaAplicaPeriodoId=@1 AND PersonalId=@2 AND PersonalLicenciaId=@3 `,
+            [
+              movimiento_id,
+              row.PersonalLicenciaAplicaPeriodoId,
+              row.PersonalId,
+              row.PersonalLicenciaId,
+          ])
+        }
       }
 
       await queryRunner.commitTransaction();
