@@ -199,6 +199,17 @@ const columnasGrilla: any[] = [
     sortable: true,
   },
   {
+    name: "Descontar a",
+    type: "string",
+    id: "DescontarA",
+    field: "DescontarA",
+    fieldName: "lic.DescontarAPersonalId",
+    searchComponent: "inputForPersonalSearch",
+    hidden: false,
+    searchHidden: false,
+    sortable: true
+  },
+  {
     name: "PersonalLicenciaDiagnosticoMedicoFechaDiagnostico",
     type: "date",
     id: "PersonalLicenciaDiagnosticoMedicoFechaDiagnostico",
@@ -421,6 +432,26 @@ const columnasGrillaHoras: any[] = [
     id: "PersonalLicenciaAplicaPeriodo",
     field: "PersonalLicenciaAplicaPeriodo",
     fieldName: "PersonalLicenciaAplicaPeriodo",
+    searchHidden: true,
+    hidden: true,
+    sortable: true
+  },
+  {
+    name: "Movimiento Personal",
+    type: "number",
+    id: "MovimientoIdPersonal",
+    field: "MovimientoIdPersonal",
+    fieldName: "licimp.MovimientoIdPersonal",
+    searchHidden: true,
+    hidden: true,
+    sortable: true
+  },
+  {
+    name: "Movimiento Descontar a",
+    type: "number",
+    id: "MovimientoIdDescontarA",
+    field: "MovimientoIdDescontarA",
+    fieldName: "licimp.MovimientoIdDescontarA",
     searchHidden: true,
     hidden: true,
     sortable: true
