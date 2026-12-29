@@ -594,6 +594,10 @@ export class CargaLicenciaController extends BaseController {
       if (req.body.DescontarA === 'C' && !DescontarAPersonalId)
         throw new ClientException(`Debe seleccionar la persona a la que se descuenta la licencia`)
 
+      // Solo se puede descontar al coordinador una licencia que se paga
+      if (req.body.DescontarA === 'C' && PersonalLicenciaSePaga !== 'S')
+        throw new ClientException(`Para descontar al coordinador, "Se paga" debe ser Sí`)
+
       let PersonalLicenciaHasta
 
       if (req.body.PersonalLicenciaHasta != null && req.body.PersonalLicenciaHasta != "") {
@@ -656,6 +660,28 @@ export class CargaLicenciaController extends BaseController {
 
         if (valueAplicaPeriodo.length > 0 && PersonalLicenciaSePaga != "S")
           throw new ClientException(`No se puede actualizar el registro a se paga NO ya que tiene horas cargadas`)
+
+        // Licencia guardada, solo si alguno de sus períodos ya generó movimientos
+        const licenciaConMovimientos = await queryRunner.query(`
+          SELECT lic.PersonalLicenciaDesde, lic.PersonalLicenciaTipoAsociadoId, lic.PersonalLicenciaCategoriaPersonalId
+          FROM PersonalLicencia lic
+          JOIN PersonalLicenciaAplicaPeriodo per ON per.PersonalId = lic.PersonalId AND per.PersonalLicenciaId = lic.PersonalLicenciaId
+          WHERE lic.PersonalId = @0 AND lic.PersonalLicenciaId = @1
+            AND (per.MovimientoIdPersonal IS NOT NULL OR per.MovimientoIdDescontarA IS NOT NULL)`,
+          [PersonalId, PersonalLicenciaId])
+
+        if (licenciaConMovimientos.length > 0) {
+          const licenciaGuardada = licenciaConMovimientos[0]
+
+          if (licenciaGuardada.PersonalLicenciaDesde?.getTime() != PersonalLicenciaDesde.getTime())
+            throw new ClientException(`No puede modificar la fecha desde porque la licencia ya tiene movimientos generados`)
+
+          if (licenciaGuardada.PersonalLicenciaTipoAsociadoId != PersonalLicenciaCategoriaPersonalId)
+            throw new ClientException(`No puede modificar el tipo de asociado porque la licencia ya tiene movimientos generados`)
+
+          if (licenciaGuardada.PersonalLicenciaCategoriaPersonalId != PersonalLicenciaTipoAsociadoId)
+            throw new ClientException(`No puede modificar la categoría porque la licencia ya tiene movimientos generados`)
+        }
 
         await this.UpdateDiagnosticoMedico(PersonalLicenciaDiagnosticoMedicoDiagnostico, PersonalId, PersonalLicenciaId, PersonalLicenciaDesde, queryRunner)
 
@@ -890,7 +916,8 @@ export class CargaLicenciaController extends BaseController {
           }
 
 
-          PersonalLicenciaId = PersonalLicenciaId ? PersonalLicenciaId : PersonalLicenciaUltNro
+          // En el alta se usa el número de licencia recién generado
+          const licenciaIdDocumento = PersonalLicenciaId ? PersonalLicenciaId : PersonalLicenciaUltNro
 
           if (file.tempfilename && !file.id) {
             await queryRunner.query(`INSERT INTO DocumentoRelaciones (
@@ -912,7 +939,7 @@ export class CargaLicenciaController extends BaseController {
               PersonalId,
               null,
               null,
-              PersonalLicenciaId,
+              licenciaIdDocumento,
               new Date(),
               usuario,
               ip
@@ -1229,6 +1256,17 @@ export class CargaLicenciaController extends BaseController {
       }
 
 
+
+      // No se pueden modificar horas que ya generaron movimientos
+      const periodoConMovimientos = await queryRunner.query(`
+        SELECT PersonalLicenciaAplicaPeriodoId
+        FROM PersonalLicenciaAplicaPeriodo
+        WHERE PersonalId = @0 AND PersonalLicenciaId = @1 AND PersonalLicenciaAplicaPeriodoAplicaEl = @2
+          AND (MovimientoIdPersonal IS NOT NULL OR MovimientoIdDescontarA IS NOT NULL)`,
+        [PersonalId, PersonalLicenciaId, aplicaEl])
+
+      if (periodoConMovimientos.length > 0)
+        throw new ClientException(`No se pueden modificar las horas del período ${mes}/${anio} porque ya tienen movimientos generados`)
 
       let det: any = {}
       await queryRunner.query(`DELETE FROM  PersonalLicenciaAplicaPeriodo
