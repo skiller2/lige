@@ -787,8 +787,9 @@ export class ChatBotController extends BaseController {
                 output = await personalController.genTelCode(chatId)
                 break;
               case 'getPersonaState': {
-                // TODO: El modelo no ve el código esperado, solo si hay uno pendiente
-                output = await personalController.getPersonaState(telefono, origen)
+                // La IA no ve el código esperado, solo si hay uno pendiente (codigoPendiente)
+                const { codigo, ...estadoSinCodigo } = await personalController.getPersonaState(telefono, origen)
+                output = estadoSinCodigo
                 break;
               }
               case 'delTelefonoPersona': {
