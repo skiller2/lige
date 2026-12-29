@@ -327,6 +327,78 @@ export class BaseController {
     }
   }
 
+  // Registro en EventoLog, igual que en back
+  async eventoLogInicio(queryRunner: QueryRunner, NombreProceso: string, ParametroEntrada: object, usuario: string, ip: string, EventoLogClaseCodigo: string) {
+    if (queryRunner.isTransactionActive) throw new Error('No se puede iniciar eventoLogInicio dentro de una transacción activa')
+
+    await queryRunner.startTransaction();
+    const fechaActual = new Date()
+    const EventoLogCodigo = await BaseController.getProxNumero(queryRunner, `EventoLog`, usuario, ip)
+    const EstadoCod = 'EJE'
+
+    await queryRunner.query(
+      `INSERT INTO EventoLog (
+      EventoLogCodigo,
+      NombreProceso,
+      FechaInicio,
+      FechaFin,
+      EventoLogEstadoCodigo,
+      ParametroEntrada,
+      Resultado,
+      AudFechaIng,
+      AudUsuarioIng,
+      AudIpIng,
+      AudFechaMod,
+      AudUsuarioMod,
+      AudIpMod,
+      EventoLogClaseCodigo
+
+    ) VALUES (@0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @7, @8, @9,@10)`,
+      [
+        EventoLogCodigo,
+        NombreProceso,
+        fechaActual,
+        null,
+        EstadoCod,
+        JSON.stringify(ParametroEntrada),
+        null,
+        fechaActual,
+        usuario,
+        ip,
+        EventoLogClaseCodigo
+      ]
+    );
+    await queryRunner.commitTransaction();
+    return { EventoLogCodigo }
+  }
+
+  async eventoLogFin(queryRunner: QueryRunner, EventoLogCodigo: number, EstadoCod: string, Resultado: object, usuario: string, ip: string) {
+    const fechaActual = new Date()
+    if (queryRunner.isTransactionActive) throw new Error('No se puede iniciar eventoLogFin dentro de una transacción activa')
+    await queryRunner.startTransaction();
+
+    await queryRunner.query(
+      `UPDATE EventoLog SET FechaFin=@1,
+      EventoLogEstadoCodigo=@2,
+      Resultado=@3,
+      AudFechaMod=@4,
+      AudUsuarioMod=@5,
+      AudIpMod=@6
+      WHERE EventoLogCodigo=@0`,
+      [
+        EventoLogCodigo,
+        fechaActual,
+        EstadoCod,
+        JSON.stringify(Resultado),
+        fechaActual,
+        usuario,
+        ip
+      ]
+    );
+    await queryRunner.commitTransaction();
+    return { EventoLogCodigo }
+  }
+
   static isEmpty(value: any) {
     return (value == null || (typeof value === "string" && value.trim().length === 0));
   }

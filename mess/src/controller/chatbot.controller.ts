@@ -1070,6 +1070,19 @@ export class ChatBotController extends BaseController {
       await this.rollbackTransaction(queryRunner)
 
       const mensaje = err instanceof Error ? err.message : String(err)
+      console.error(`[IA][${chatId}] ${mensaje}`)
+      const usuarioLog = BaseController.getUser(null)
+      const ip = this.getRemoteAddress(null)
+      const { EventoLogCodigo } = await this.eventoLogInicio(
+        queryRunner,
+        `Error conversación IA`,
+        { chatId, origen, agente: botServer.iaHistorial[chatId]?.agent, mensaje: message },
+        usuarioLog,
+        ip,
+        'BOTIA'
+      )
+      await this.eventoLogFin(queryRunner, EventoLogCodigo, 'ERR', { res: mensaje, tipo: err?.name }, usuarioLog, ip)
+
       //const mensaje = 'Ups, hubo un error procesando.  Reintente en unos minutos'
       // Falló antes de crear el historial
       if (!botServer.iaHistorial[chatId])
@@ -1078,6 +1091,8 @@ export class ChatBotController extends BaseController {
       const nuevos = botServer.iaHistorial[chatId].msgs.filter(m => m?.sendIt != true)
       throw new ClientException(mensaje, nuevos)
     } finally {
+      // Si falló el registro en EventoLog no queda la transacción abierta
+      await this.rollbackTransaction(queryRunner)
       await queryRunner.release()
     }
   }
