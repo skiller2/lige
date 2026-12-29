@@ -217,10 +217,33 @@ export class CargaEfectoController extends BaseController {
           eei.EfectoEfectoIndividualId,
           ei.EfectoEfectoIndividualDescripcion,
           stk.StockId,
-          stk.StockStock
+          stk.StockStock,
+          CASE
+            WHEN stk.PersonalId IS NOT NULL THEN 'personal'
+            WHEN stk.ObjetivoId IS NOT NULL THEN 'objetivo'
+            WHEN stk.ProveedorId IS NOT NULL THEN 'proveedor'
+            WHEN stk.DepositoId IS NOT NULL THEN 'deposito'
+          END AS Tipo,
+          stk.PersonalId,
+          stk.ObjetivoId,
+          stk.ProveedorId,
+          stk.DepositoId,
+          IIF(per.PersonalId IS NULL, NULL, CONCAT(TRIM(per.PersonalApellido), ', ', TRIM(per.PersonalNombre))) AS PersonalApellidoNombre,
+          IIF(ele.ClienteElementoDependienteId IS NULL, NULL, CONCAT(cli.ClienteId, '/', ele.ClienteElementoDependienteId, ' ', ele.ClienteElementoDependienteDescripcion)) AS ObjetivoDescripcion,
+          pro.ProveedorRazonSocial,
+          dep.DepositoNombre,
+          dep.DepositoSucursalId,
+          TRIM(suc.SucursalDescripcion) AS SucursalDescripcion
         FROM EfectoEfectoIndividualAtributoIngreso eei
         INNER JOIN EfectoEfectoIndividual ei ON ei.EfectoId = eei.EfectoId AND ei.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
         INNER JOIN StockReal stk ON stk.EfectoId = eei.EfectoId AND stk.EfectoEfectoIndividualId = eei.EfectoEfectoIndividualId
+        LEFT JOIN Personal per ON per.PersonalId = stk.PersonalId
+        LEFT JOIN Objetivo obj ON obj.ObjetivoId = stk.ObjetivoId
+        LEFT JOIN ClienteElementoDependiente ele ON ele.ClienteElementoDependienteId = obj.ClienteElementoDependienteId AND ele.ClienteId = obj.ClienteId
+        LEFT JOIN Cliente cli ON cli.ClienteId = obj.ClienteId
+        LEFT JOIN Proveedor pro ON pro.ProveedorId = stk.ProveedorId
+        LEFT JOIN Deposito dep ON dep.DepositoId = stk.DepositoId
+        LEFT JOIN Sucursal suc ON suc.SucursalId = dep.DepositoSucursalId
         WHERE eei.EfectoId = @0
           AND eei.EfectoAtributoAtributoIngresoId = @1
           AND eei.EfectoAtributoIngresoValor LIKE @2
@@ -231,9 +254,11 @@ export class CargaEfectoController extends BaseController {
         const EfectoEfectoIndividualId = list[0].EfectoEfectoIndividualId
         const Atributos = await queryRunner.query(`
           SELECT 
+            TRIM(ai.AtributoIngresoDescripcion) AS AtributoIngresoDescripcion,
             eei.EfectoAtributoAtributoIngresoId,
             eei.EfectoAtributoIngresoValor
           FROM EfectoEfectoIndividualAtributoIngreso eei
+          INNER JOIN AtributoIngreso ai ON ai.AtributoIngresoId = eei.EfectoAtributoAtributoIngresoId
           WHERE eei.EfectoId = @0 AND eei.EfectoEfectoIndividualId = @1
         `,[EfectoId, EfectoEfectoIndividualId]);
 

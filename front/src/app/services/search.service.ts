@@ -3032,4 +3032,13 @@ export class SearchService {
     );
   }
 
+  //Carga-Efecto
+  getEfectosIndividualesByValorId(params: any) {
+    return this.http.post<ResponseJSON<any>>('/api/carga-efecto/getEfectoIndividual', params)
+    .pipe(
+      map(res => res.data),
+      catchError(() => of([]))
+    );
+  }
+
 }

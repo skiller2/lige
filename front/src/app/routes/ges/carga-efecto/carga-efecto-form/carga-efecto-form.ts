@@ -1,17 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, ViewEncapsulation, inject, viewChild, ChangeDetectionStrategy, signal, model, input, output, Signal, effect, computed } from '@angular/core';
+import { Component, ViewEncapsulation, inject, resource, signal, input, output, computed } from '@angular/core';
 import { AngularUtilService } from 'angular-slickgrid';
 import { SHARED_IMPORTS } from '@shared';
 import { ApiService } from '../../../../services/api.service';
-import { firstValueFrom, Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { SearchService } from '../../../../services/search.service';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { applyEach, disabled, form, FormField, readonly, required, submit } from '@angular/forms/signals';
+import { disabled, form, FormField, submit } from '@angular/forms/signals';
 import { EfectoSearchComponent } from "../../../../shared/efecto-search/efecto-search"
 import { AtributoIngreso } from '../../../../shared/schemas/efecto.schemas';
-import { NzModalModule } from 'ng-zorro-antd/modal';
 
 interface Efecto {
   EfectoId: number | null;
@@ -48,8 +47,9 @@ export class CargaEfectoFormComponent {
   crudAccion = input<string>('');
   ObjetivoId = input<number|null>(0);
   isLoading = signal(false)
-  StockId = signal<number>(0)
+  private StockId = signal<number>(0)
   isVisible = signal<boolean>(false)
+  private search = signal<number>(0)
 
   private apiService = inject(ApiService)
   private searchService = inject(SearchService)
@@ -79,22 +79,6 @@ export class CargaEfectoFormComponent {
       AtributoIngresoDescripcion: a.AtributoIngresoDescripcion,
     }))
   );
-
-  // readonly ubicaciones = resource({
-  //   params: () => ({ efectoId: this.field().EfectoId().value(), individualId: this.field().EfectoIndividualId().value(), ingreso: this.IndIngresoStock() }),
-  //   loader: async ({ params }) =>
-  //     params.efectoId
-  //       ? (await firstValueFrom(this.search.getEfectoUbicaciones(params.efectoId, params.individualId, params.ingreso))) ?? []
-  //       : [],
-  // });
-
-  // readonly relaciones = resource({
-  //   params: () => ({ efectoId: this.field().EfectoId().value(), individualId: this.field().EfectoIndividualId().value() }),
-  //   loader: async ({ params }) =>
-  //     params.efectoId
-  //       ? (await firstValueFrom(this.search.getEfectoRelaciones(params.efectoId, params.individualId))) ?? []
-  //       : [],
-  // });
 
   async ngOnInit() {}
   
@@ -141,37 +125,29 @@ export class CargaEfectoFormComponent {
     const Valor = this.efecto().atributos[0]?.EfectoAtributoValor
     
     if (!Valor.length) return
-    // this.isLoading.set(true)
 
     const AtributoId = this.efecto().atributos[0]?.EfectoAtributoAtributoIngresoId
     const EfectoId = this.efecto().EfectoId
     if (!AtributoId || !EfectoId) return
-
-    // console.log('efectoId: ', EfectoId);
-    // console.log('atributoId: ', AtributoId);
-    // console.log('valor: ', Valor);
-    let res:any = []
-    try {
-      res = await firstValueFrom(this.apiService.getEfectosIndividualesByValorId({EfectoId,AtributoId,Valor}))
-      console.log('res: ', res);
-      if (res.length) {
-        this.isVisible.set(true)
-        // this.StockId.set(res[0].StockId)
-        // this.efecto.update(m => ({
-        //   ...m,
-        //   EfectoAtributoId: res[0].EfectoEfectoIndividualId
-        // }));
-
-      } else {
-        // this.StockId.set(0)
-        // this.efecto.update(m => ({
-        //   ...m,
-        //   EfectoAtributoId: res[0].EfectoEfectoIndividualId
-        // }));
-      }
-    } catch (error) {}
-    // this.isLoading.set(false)
+    let number: number = this.search() + 1
+    this.search.set(number)
   }
+
+  readonly efectoIndividual = resource({
+    params: () => ({ search: this.search() }),
+    loader: async ({ params }) => {
+      const Valor = this.efecto().atributos[0]?.EfectoAtributoValor
+      const AtributoId = this.efecto().atributos[0]?.EfectoAtributoAtributoIngresoId
+      const EfectoId = this.efecto().EfectoId
+      let response = []
+      try {
+        response = await firstValueFrom(this.searchService.getEfectosIndividualesByValorId({EfectoId,AtributoId,Valor}));
+        if (response.length) this.isVisible.set(true)
+      } catch (_e) { }
+      return response
+    },
+    defaultValue: []
+  });
 
   addAtributo(e?: MouseEvent): void {
     e?.preventDefault();
@@ -205,7 +181,16 @@ export class CargaEfectoFormComponent {
   async save(): Promise<void> {
     await submit(this.formEfecto, async (form) => {
       this.isLoading.set(true)
-      let values = {...form().value(), ObjetivoId: this.ObjetivoId(), StockId: this.StockId()};
+      const formValue = form().value();
+      const values = {
+        ...formValue,
+        atributos: formValue.atributos.map(({ EfectoAtributoValor, ...atributo }) => ({
+          ...atributo,
+          EfectoAtributoValorId: EfectoAtributoValor,
+        })),
+        ObjetivoId: this.ObjetivoId(),
+        StockId: this.StockId(),
+      };
       try {
         await firstValueFrom(this.apiService.addEfectoIndividual(values))
       } catch (error) {
@@ -222,10 +207,44 @@ export class CargaEfectoFormComponent {
   }
 
   handleOk(): void {
+    this.StockId.set(this.efectoIndividual.value()[0].StockId)
+    this.efecto.update(m => ({
+      ...m,
+      EfectoAtributoId: this.efectoIndividual.value()[0].EfectoEfectoIndividualId,
+      EfectoDescripcion: this.efectoIndividual.value()[0].EfectoEfectoIndividualDescripcion,
+      Cantidad: this.efectoIndividual.value()[0].StockStock,
+      atributos: this.efectoIndividual.value()[0].atributos.map((atr: any) => ({
+        EfectoAtributoAtributoIngresoId: atr.EfectoAtributoAtributoIngresoId, 
+        EfectoAtributoValor: atr.EfectoAtributoIngresoValor ?? '',
+      }))
+    }));
     this.isVisible.set(false);
   }
 
   handleCancel(): void {
+    this.StockId.set(0)
     this.isVisible.set(false);
+  }
+
+  /** Agrupa las ubicaciones por tipo (depósito / personal / objetivo / proveedor) para el <nz-select>. */
+  agrupar(lista: any[]): any[] {
+    const grupos: Record<string, any> = {
+      deposito:  { tipo: 'deposito',  label: 'Depósito',  items: [] },
+      personal:  { tipo: 'personal',  label: 'Personal',  items: [] },
+      objetivo:  { tipo: 'objetivo',  label: 'Objetivo',  items: [] },
+      proveedor: { tipo: 'proveedor', label: 'Proveedor', items: [] },
+    };
+    for (const u of lista) grupos[u.Tipo]?.items.push(u);
+    return Object.values(grupos).filter(g => g.items.length > 0);
+  }
+
+  ubicacionLabel(u: any): string {
+    switch (u.Tipo) {
+      case 'personal':  return `${u.PersonalApellidoNombre ?? u.PersonalId}`;
+      case 'objetivo':  return `${u.ObjetivoDescripcion ?? u.ObjetivoId}`;
+      case 'proveedor': return `${u.ProveedorRazonSocial ?? u.ProveedorId}`;
+      case 'deposito':  return `${u.DepositoNombre ?? u.DepositoId}`;
+      default: return String(u.StockId);
+    }
   }
 }
