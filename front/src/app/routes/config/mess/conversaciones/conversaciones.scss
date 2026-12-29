@@ -1,0 +1,98 @@
+.grilla {
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 8px;
+  overflow: hidden;
+
+  th {
+    font-weight: 600;
+  }
+
+  tbody tr {
+    cursor: pointer;
+  }
+
+  // Borde a la izquierda y fondo suave en la conversación elegida
+  tr.elegida > td {
+    background-color: rgba(24, 144, 255, 0.12);
+  }
+
+  tr.elegida > td:first-child {
+    box-shadow: inset 3px 0 0 #1890ff;
+  }
+}
+
+.nombre {
+  font-weight: 500;
+}
+
+.chat-id {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.origen {
+  margin-right: 0;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.filtro-persona {
+  flex: 0 1 320px;
+  min-width: 220px;
+}
+
+.filtro-origen {
+  width: 180px;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 8px;
+  background-color: rgba(128, 128, 128, 0.06);
+}
+
+.persona,
+.opciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.persona .nombre {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.opciones {
+  font-size: 13px;
+}
+
+.segundos {
+  width: 60px;
+}
+
+.opciones nz-switch {
+  margin-left: 12px;
+}
+
+.sin-conversaciones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 0;
+}

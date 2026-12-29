@@ -527,6 +527,20 @@ export class ApiService {
   }
 
 
+  getChatBotConversaciones(): Observable<any> {
+    return this.http.get<ResponseJSON<any>>('mess/api/chatbot/conversaciones').pipe(
+      map(res => res.data)
+    )
+  }
+
+  getChatBotConversacionMensajes(chatId: string, ultimoId: number, inicio: number | null): Observable<any> {
+    return this.http.get(`mess/api/chatbot/conversaciones/${encodeURIComponent(chatId)}`,
+      { ultimoId, inicio: inicio ?? '' }, { context: new HttpContext().set(SILENT_NOTIFICATION_ERROR, true) }).pipe(
+      map((res: ResponseJSON<any>) => res.data),
+      catchError(() => of(null))
+    )
+  }
+
   getChatBotAgents(): Observable<any> {
     return this.http.get<ResponseJSON<any>>('mess/api/chatbot/agents').pipe(
       map(res => res.data)

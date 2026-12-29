@@ -1,0 +1,36 @@
+<nz-card nzSize="small"
+  [nzBodyStyle]="{ height: 'clamp(360px, 52vh, 680px)', minHeight: '320px', maxHeight: '680px', overflowY: 'auto', overscrollBehavior: 'contain', resize: 'vertical', padding: '8px' }">
+  <div #chatMessages class="chat-messages">
+    @for (msg of msgs(); track msg) {
+    <div class="chat-line"
+      [ngClass]="msg.debug && msg.role === 'user' ? 'derivacion' : (msg.tool_calls ? 'tool-call' : msg.role)">
+
+      @if (showTools() || !msg.debug) {
+      <nz-card nzSize="small" [nzBodyStyle]="{ fontSize: '13px' }">
+
+        @if (showTools()) {
+        <div class="system-title">Agente: {{ msg.agent ? msg.agent : '' }} - Rol: {{ msg.role ? msg.role : '' }}
+        </div>
+        }
+
+        @if (showTools() && msg.thinking) {
+        <div class="thinking">Pensando: {{ msg.thinking }}</div>
+        }
+
+        @if (msg.content && msg.role !== 'tool') {
+        <markdown [data]="msg.content"></markdown>
+        } @else {
+        @if (msg.tool_name) {
+        <span>{{msg.tool_name}} response:</span>
+        }
+        <markdown>
+
+          {{toJsonString(msg.content||msg.tool_calls) | language:'json'}}
+        </markdown>
+        }
+      </nz-card>
+      }
+    </div>
+    }
+  </div>
+</nz-card>

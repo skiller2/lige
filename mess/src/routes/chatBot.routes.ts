@@ -10,6 +10,8 @@ chatBotRouter.post(`/sendAlert`, [authMiddleware.verifyToken, authMiddleware.has
 chatBotRouter.post(`/gotoFlow`, (req, res, next) => { chatBotController.gotoFlow(req, res, next) });
 chatBotRouter.get(`/chatagent/:chatId`, [authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => { chatBotController.getChatAgent(req, res, next) });
 chatBotRouter.post(`/chatagent`, [authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => { chatBotController.chatAgent(req, res, next) });
+chatBotRouter.get(`/conversaciones`, [authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => { chatBotController.getConversaciones(req, res, next) });
+chatBotRouter.get(`/conversaciones/:chatId`, [authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => { chatBotController.getConversacionMensajes(req, res, next) });
 chatBotRouter.post(`/reinicia`,[authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => { chatBotController.reinicia(req, res, next) });
 chatBotRouter.get(`/agents`,[authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => { chatBotController.getAgents(req, res, next) });
 chatBotRouter.post(`/agents`,[authMiddleware.verifyToken, authMiddleware.hasGroup(['gSistemas'])], (req, res, next) => { chatBotController.setAgents(req, res, next) });

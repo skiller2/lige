@@ -1,0 +1,82 @@
+<nz-card nzSize="small" [nzBodyStyle]="{ padding: '12px' }">
+  @if (conversaciones().length) {
+  <div class="filtros">
+    <app-personal-search class="filtro-persona" [ngModel]="filtroPersonalId()"
+      (ngModelChange)="filtroPersonalId.set($event)" [anio]="0" [mes]="0" />
+    <nz-select class="filtro-origen"
+      [ngModel]="filtroOrigen()" (ngModelChange)="filtroOrigen.set($event)"  [nzDropdownMatchSelectWidth]="false" nzShowSearch>
+      @for (opcion of origenes(); track opcion.value) {
+      <nz-option [nzValue]="opcion.value" [nzLabel]="opcion.label + ' (' + opcion.cantidad + ')'"></nz-option>
+      }
+    </nz-select>
+    <ng-container [ngTemplateOutlet]="botonRecargar" />
+  </div>
+
+  <nz-row [nzGutter]="[16, 8]">
+    <nz-col [nzXs]="24" [nzSm]="24" [nzMd]="8">
+      <nz-table #grilla class="grilla" nzSize="middle" [nzData]="filtradas()" [nzLoading]="cargando()"
+        [nzFrontPagination]="false" [nzShowPagination]="false" [nzScroll]="{ y: '52vh' }"
+        nzNoResult="Ninguna conversación coincide con el filtro">
+        <thead>
+          <tr>
+            <th>Persona</th>
+            <th nzWidth="110px" nzAlign="center">Origen</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (conversacion of grilla.data; track conversacion.chatId) {
+          <tr [class.elegida]="conversacion.chatId === elegida()?.chatId"
+            (click)="seleccionar(conversacion)">
+            <td>
+              <span class="nombre">{{ conversacion.ApellidoNombre ?? 'Sin identificar' }}</span>
+              <span class="chat-id"> ({{ conversacion.chatId }})</span>
+            </td>
+            <td nzAlign="center">
+              <nz-tag class="origen" [nzColor]="origen(conversacion).color">{{ origen(conversacion).label }}</nz-tag>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </nz-table>
+    </nz-col>
+
+    <nz-col [nzXs]="24" [nzSm]="24" [nzMd]="16">
+      @if (elegida(); as conversacion) {
+      <div class="cabecera">
+        <div class="persona">
+          <span nz-icon nzType="user" nzTheme="outline"></span>
+          <span class="nombre">{{ conversacion.ApellidoNombre ?? 'Sin identificar' }}</span>
+          <span class="chat-id">({{ conversacion.chatId }})</span>
+          <nz-tag class="origen" [nzColor]="origen(conversacion).color">{{ origen(conversacion).label }}</nz-tag>
+        </div>
+
+        <div class="opciones">
+          <label for="segundos">Actualizar cada</label>
+          <input nz-input nzSize="small" class="segundos" id="segundos" type="number" min="1" [ngModel]="segundos()"
+            (ngModelChange)="segundos.set($event)" />
+          <span>seg.</span>
+          <nz-switch nzSize="small" id="herramientas" [ngModel]="showTools()" (ngModelChange)="showTools.set($event)" />
+          <span>Mostrar uso de herramientas</span>
+        </div>
+      </div>
+
+      <app-chat-historial [msgs]="msgs()" [showTools]="showTools()" />
+      } @else {
+      Seleccione una conversación para ver el historial.
+      }
+    </nz-col>
+  </nz-row>
+  } @else if (cargando()) {
+  <nz-spin nzSimple></nz-spin>
+  } @else {
+  <div class="sin-conversaciones">
+    No hay conversaciones activas
+    <ng-container [ngTemplateOutlet]="botonRecargar" />
+  </div>
+  }
+</nz-card>
+
+<ng-template #botonRecargar>
+  <button nz-button nzType="default" type="button" nz-tooltip nzTooltipTitle="Actualizar" aria-label="Actualizar"
+    (click)="cargarConversaciones()"><span nz-icon nzType="reload" nzTheme="outline"></span></button>
+</ng-template>

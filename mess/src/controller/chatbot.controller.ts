@@ -22,6 +22,15 @@ const MENSAJE_PWA_OPERACION = 'No pudimos hacer la operación. Probá de nuevo e
 // Respuesta de una operación directa de la PWA; los documentos son los de getURLDocumentoNew
 type RespuestaOperacion = { texto: string, documentos?: { documentoUrl: string, DocumentoId: number }[] }
 
+// Orígenes de una conversación, para el filtro y la etiqueta de la pantalla Conversaciones
+const ORIGEN_TODAS = 'TODAS'
+const ORIGENES_CONVERSACION = [
+  { value: ORIGEN_TODAS, label: 'Todas', color: 'default' },
+  { value: ChatOrigin.MENSAJERIA, label: 'WhatsApp', color: 'green' },
+  { value: ChatOrigin.PWA, label: 'PWA', color: 'blue' },
+  { value: ChatOrigin.WEB, label: 'Web', color: 'default' },
+]
+
 export class ChatBotController extends BaseController {
   private async getAgentsData(queryRunner: any) {
     const agents = await queryRunner.query(`
@@ -431,6 +440,75 @@ export class ChatBotController extends BaseController {
     }
 
     return this.jsonRes({ 'response': nuevos }, res, 'ok');
+  }
+
+  // Conversaciones en memoria con el nombre de la persona. Solo lectura: no modifica iaHistorial
+  async getConversaciones(req: Request, res: Response, next: NextFunction) {
+    const usuario = BaseController.getUser(res)
+    const queryRunner = await dbServer.connection(usuario)
+
+    try {
+      const chatIds = Object.keys(botServer.iaHistorial)
+      if (!chatIds.length)
+        return this.jsonRes({ conversaciones: [], origenes: [] }, res, 'ok')
+
+      const parametros = chatIds.map((_, i) => `@${i + 1}`).join(',')
+      const personas = await queryRunner.query(`
+        SELECT reg.Telefono ChatId, per.PersonalId, CONCAT(TRIM(per.PersonalApellido),', ',TRIM(per.PersonalNombre)) ApellidoNombre
+        FROM BotRegTelefonoPersonal reg
+        JOIN Personal per ON per.PersonalId = reg.PersonalId
+        WHERE reg.Telefono IN (${parametros})
+        UNION ALL
+        SELECT CONCAT(@0, per.PersonalId) ChatId, per.PersonalId, CONCAT(TRIM(per.PersonalApellido),', ',TRIM(per.PersonalNombre)) ApellidoNombre
+        FROM Personal per
+        WHERE CONCAT(@0, per.PersonalId) IN (${parametros})`,
+        [PREFIJO_CHAT_PWA, ...chatIds])
+
+      const personaPorChat = new Map<string, any>(personas.map((p: any) => [String(p.ChatId).trim(), p]))
+      const conversaciones = chatIds
+        .map(chatId => ({
+          chatId,
+          PersonalId: personaPorChat.get(chatId)?.PersonalId ?? null,
+          ApellidoNombre: personaPorChat.get(chatId)?.ApellidoNombre ?? null,
+          origen: botServer.iaHistorial[chatId]?.origen ?? null
+        }))
+        // Las que no tienen persona asociada van al final
+        .sort((a, b) => Number(!a.ApellidoNombre) - Number(!b.ApellidoNombre)
+          || (a.ApellidoNombre ?? a.chatId).localeCompare(b.ApellidoNombre ?? b.chatId, 'es'))
+
+      const origenes = ORIGENES_CONVERSACION.map(o => ({
+        ...o,
+        cantidad: conversaciones.filter(c => o.value === ORIGEN_TODAS || c.origen === o.value).length
+      }))
+
+      return this.jsonRes({ conversaciones, origenes }, res, 'ok')
+    } catch (err) {
+      return next(err)
+    } finally {
+      await queryRunner.release()
+    }
+  }
+
+  // Mensajes posteriores a ultimoId. Solo lectura: no marca sendIt ni borra las finalizadas
+  async getConversacionMensajes(req: Request, res: Response, next: NextFunction) {
+    try {
+      const chatId = String(req.params?.chatId ?? '').trim()
+      const ultimoId = Number(req.query.ultimoId ?? -1)
+      if (!Number.isInteger(ultimoId))
+        throw new ClientException('El id del último mensaje no es válido')
+
+      const msgs: any[] = botServer.iaHistorial[chatId]?.msgs ?? []
+      // La fecha del primer mensaje identifica a la conversación: si se reinició, los ids vuelven a empezar
+      const inicio = msgs.find(m => m.fecha)?.fecha.getTime() ?? null
+      const reiniciada = msgs.length > 0 && (String(inicio) !== String(req.query.inicio ?? '') || ultimoId >= msgs.length)
+      const desde = reiniciada ? 0 : ultimoId + 1
+      // El id es la posición: el aviso de cierre por inactividad se guarda sin id
+      const mensajes = msgs.slice(desde).map((m, i) => ({ ...m, id: desde + i }))
+
+      return this.jsonRes({ mensajes, inicio, reiniciada }, res, 'ok')
+    } catch (err) {
+      return next(err)
+    }
   }
 
   // Personas de la PWA con un mensaje en proceso: se atiende uno por vez

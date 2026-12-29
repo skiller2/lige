@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, inject, model, signal, viewChild, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, model, signal, OnDestroy, OnInit } from '@angular/core';
 import { applyEach, disabled, form, FormField, minLength, required, submit, validate } from '@angular/forms/signals';
 
 import { SHARED_IMPORTS } from '@shared';
@@ -11,7 +11,8 @@ import { firstValueFrom, interval, Subscription } from 'rxjs';
 import { ApiService } from '../../../../app/services/api.service';
 import { PersonalSearchComponent } from '../../../shared/personal-search/personal-search.component';
 
-import { MarkdownModule } from 'ngx-markdown';
+import { ConversacionesComponent } from './conversaciones/conversaciones';
+import { ChatHistorialComponent } from './chat-historial/chat-historial';
 import { FormsModule } from '@angular/forms';
 
 interface ChatBotPromptForm {
@@ -37,10 +38,11 @@ interface AgentsFormModel {
     NzAffixModule,
     NzUploadModule,
     PersonalSearchComponent,
-    MarkdownModule,
     FormsModule,
     FormField,
-    NzCodeEditorModule
+    NzCodeEditorModule,
+    ConversacionesComponent,
+    ChatHistorialComponent
   ],
   templateUrl: './mess.component.html',
   styleUrl: './mess.component.scss'
@@ -64,7 +66,6 @@ export class MessComponent implements OnInit, OnDestroy {
   agentsLoading = signal(false)
   panelAbierto = signal<number | null>(null)
   deletedAgentCodes = signal<string[]>([])
-  readonly chatMessages = viewChild<ElementRef<HTMLDivElement>>('chatMessages')
   
   private pollingSubscription: Subscription | null = null;
 
@@ -146,7 +147,6 @@ export class MessComponent implements OnInit, OnDestroy {
 
         
         this.msgs.update(list => [...list, ...resp.response]);
-        this.scrollChatToBottom()
 //        form.usermsg().setControlValue('')
         this.chatform().reset({ usermsg: '' })
         
@@ -155,7 +155,6 @@ export class MessComponent implements OnInit, OnDestroy {
         const logs = e?.error?.data?.logs
         if (Array.isArray(logs)) {
           this.msgs.update(list => [...list, ...logs])
-          this.scrollChatToBottom()
         }
       }
       return undefined; // success
@@ -178,24 +177,14 @@ export class MessComponent implements OnInit, OnDestroy {
         { location: { latitude: location.coords.latitude, longitude: location.coords.longitude } }
       ))
       this.msgs.update(list => [...list, ...resp.response])
-      this.scrollChatToBottom()
     } catch (e: any) {
       const logs = e?.error?.data?.logs
       if (Array.isArray(logs)) {
         this.msgs.update(list => [...list, ...logs])
-        this.scrollChatToBottom()
       }
     } finally {
       this.enviandoUbicacion.set(false)
     }
-  }
-
-  private scrollChatToBottom() {
-    requestAnimationFrame(() => {
-      const scrollContainer = this.chatMessages()?.nativeElement.parentElement
-      if (scrollContainer)
-        scrollContainer.scrollTop = scrollContainer.scrollHeight
-    })
   }
 
   async reiniciaChat() {
@@ -237,7 +226,6 @@ export class MessComponent implements OnInit, OnDestroy {
 
             if (Array.isArray(msgs.response) && msgs.response.length > 0) {
               this.msgs.update(list => [...list, ...msgs.response]);
-              this.scrollChatToBottom()
             }
           },
           error: (err) => console.error('Error polling chat messages:', err)
@@ -342,10 +330,6 @@ export class MessComponent implements OnInit, OnDestroy {
       this.setAgentsForm(data)
       return undefined
     })
-  }
-
-  trackByMsgId(index: number, msg: any): any {
-    return msg.id ?? index;
   }
 
   async changePersona(PersonalId: number) {
