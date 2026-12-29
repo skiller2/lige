@@ -81,7 +81,7 @@ export class AccesoService {
   async iniciar(): Promise<void> {
     this._paso.set('inicio');
     try {
-      const res: any = await firstValueFrom(this.http.get('/mess/api/asistente-auth/sesion').pipe(timeout(ESPERA_INICIO_MS)));
+      const res: any = await firstValueFrom(this.http.get('mess/api/asistente-auth/sesion').pipe(timeout(ESPERA_INICIO_MS)));
       if (res?.data?.activa) {
         this._nombre.set(res.data.nombre ?? '');
         this.ingresar();
@@ -103,7 +103,7 @@ export class AccesoService {
     this._error.set('');
     this._cuit.set(cuit);
     try {
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/identificar', { cuit }));
+      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/identificar', { cuit }));
       const data = res?.data;
       if (data?.paso === 'autenticar') await this.pedirAutenticacion();
       else this._paso.set('metodo');
@@ -130,7 +130,7 @@ export class AccesoService {
         this.avisar(MENSAJE_SIN_BLOQUEO);
         return;
       }
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/metodo', { cuit: this._cuit(), metodo }));
+      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/metodo', { cuit: this._cuit(), metodo }));
       const data = res?.data;
       if (data?.paso === 'aviso') this.avisar(data.mensaje, data.otroMetodo);
       else if (data?.paso === 'autenticar') await this.pedirAutenticacion();
@@ -153,7 +153,7 @@ export class AccesoService {
     this._cargando.set(true);
     this._error.set('');
     try {
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/validar', { cuit: this._cuit(), codigo }));
+      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/validar', { cuit: this._cuit(), codigo }));
       const data = res?.data;
       if (data?.paso === 'autenticar') await this.pedirAutenticacion();
       else if (data?.paso === 'vincular') this._paso.set('vincular');
@@ -175,7 +175,7 @@ export class AccesoService {
     this._error.set('');
     this._intentosRestantes.set(null);
     try {
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/rostro', { foto }));
+      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/rostro', { foto }));
       const data = res?.data;
       if (data?.paso === 'vincular' || data?.paso === 'autenticar') {
         this.pasoTrasRostro = data.paso;
@@ -206,13 +206,13 @@ export class AccesoService {
     this._cargando.set(true);
     this._error.set('');
     try {
-      const pedido: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/vincular/opciones', {}));
+      const pedido: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/vincular/opciones', {}));
       if (!pedido?.data?.opciones) {
         this.terminar(pedido?.data);
         return;
       }
       const respuesta = await startRegistration({ optionsJSON: pedido.data.opciones });
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/vincular', { respuesta }));
+      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/vincular', { respuesta }));
       this.terminar(res?.data);
     } catch (err) {
       this._error.set(this.mensajeVerificacion(err));
@@ -227,13 +227,13 @@ export class AccesoService {
     this._cargando.set(true);
     this._error.set('');
     try {
-      const pedido: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/autenticar/opciones', {}));
+      const pedido: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/autenticar/opciones', {}));
       if (!pedido?.data?.opciones) {
         this.terminar(pedido?.data);
         return;
       }
       const respuesta = await startAuthentication({ optionsJSON: pedido.data.opciones });
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/autenticar', { respuesta }));
+      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/autenticar', { respuesta }));
       this.terminar(res?.data);
     } catch (err: any) {
       if (automatico && !(err instanceof HttpErrorResponse)) return;
@@ -262,7 +262,7 @@ export class AccesoService {
   // dispositivo; al recargar se descarta también la conversación. Si mess no responde, no sale.
   async salir(): Promise<void> {
     try {
-      await firstValueFrom(this.http.post('/mess/api/asistente-auth/salir', {}));
+      await firstValueFrom(this.http.post('mess/api/asistente-auth/salir', {}));
     } catch (err) {
       alert(`No se pudo salir. ${this.mensajeError(err)}`);
       return;

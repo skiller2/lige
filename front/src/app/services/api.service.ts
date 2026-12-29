@@ -2853,14 +2853,6 @@ export class ApiService {
     );
   }
 
-  getEfectosIndividualesByValorId(params: any) {
-    return this.http.post<ResponseJSON<any>>('/api/carga-efecto/getEfectoIndividual', params)
-    .pipe(
-      map(res => res.data),
-      catchError(() => of([]))
-    );
-  }
-
   addEfectoIndividual(form:any){
     return this.http.post<ResponseJSON<any>>('/api/carga-efecto/altaIndividual', form).pipe(
       tap((res: ResponseJSON<any>) => this.response(res)),

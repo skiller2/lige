@@ -95,8 +95,49 @@
   <br>
 </form>
 
-<nz-modal [(nzVisible)]="isVisible" nzTitle="¿Es este el Efecto Individual?" (nzOnCancel)="this.isVisible.set(false)" (nzOnOk)="handleOk()">
+<nz-modal nzTitle="¿Es este el Efecto Individual?"  nzWidth="420" 
+  nzClassName="carga-efecto-modal" [(nzVisible)]="isVisible"  
+  (nzOnCancel)="this.isVisible.set(false)" (nzOnOk)="handleOk()">
   <ng-container *nzModalContent>
-    <p>DEBUG</p>
+    <div class="efecto-modal">
+      @for (grupo of agrupar(efectoIndividual.value() ?? []); track grupo.tipo) {
+        <section class="efecto-modal__group">
+          <h3 class="efecto-modal__group-title">{{grupo.label}}</h3>
+          <div class="efecto-modal__cards">
+            @for (u of grupo.items; track u.StockId) {
+              <article class="efecto-modal__card">
+                <!-- <h4 class="efecto-modal__description">{{u.EfectoEfectoIndividualDescripcion}}</h4> -->
+                <div class="efecto-modal__details">
+                  <div class="efecto-modal__detail">
+                    <span class="efecto-modal__label">Ubicación</span>
+                    <span>{{ubicacionLabel(u)}}</span>
+                  </div>
+                  <div class="efecto-modal__detail efecto-modal__stock">
+                    <span class="efecto-modal__label">Stock disponible</span>
+                    <span class="efecto-modal__stock-value">{{u.StockStock}}</span>
+                  </div>
+                </div>
+
+                <div class="efecto-modal__attributes">
+                  <span class="efecto-modal__label">Atributos</span>
+                  @if (u.atributos.length) {
+                    <dl class="efecto-modal__attribute-list">
+                      @for (a of u.atributos; track a.EfectoAtributoAtributoIngresoId) {
+                        <div class="efecto-modal__attribute">
+                          <dt>{{a.AtributoIngresoDescripcion}}</dt>
+                          <dd>{{a.EfectoAtributoIngresoValor}}</dd>
+                        </div>
+                      }
+                    </dl>
+                  } @else {
+                    <span class="efecto-modal__empty">Sin atributos</span>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
+    </div>
   </ng-container>
 </nz-modal>

@@ -9,8 +9,8 @@ const ESPERA_CONVERSACION_MS = 15000;
 // La IA puede demorar: pasado este tiempo se avisa y se puede reintentar
 const ESPERA_RESPUESTA_MS = 120000;
 
-const URL_MENSAJE = '/mess/api/asistente-auth/mensaje';
-const URL_OPERACION = '/mess/api/asistente-auth/operacion';
+const URL_MENSAJE = 'mess/api/asistente-auth/mensaje';
+const URL_OPERACION = 'mess/api/asistente-auth/operacion';
 
 // Agrupa las operaciones que no van en la principal
 const GESTIONES: AccionRapida = { id: 'mis-gestiones', etiqueta: 'Mis gestiones', icono: 'folder-open', color: '#722ed1' };
@@ -52,7 +52,7 @@ export class ChatService {
     this.cargarOperaciones();
 
     try {
-      const res: any = await firstValueFrom(this.http.get('/mess/api/asistente-auth/conversacion').pipe(timeout(ESPERA_CONVERSACION_MS)));
+      const res: any = await firstValueFrom(this.http.get('mess/api/asistente-auth/conversacion').pipe(timeout(ESPERA_CONVERSACION_MS)));
       if (!res?.data?.activa) {
         this.acceso.iniciar();
         return;
@@ -72,7 +72,7 @@ export class ChatService {
   private async iniciarConversacion(): Promise<void> {
     this._escribiendo.set(true);
     try {
-      const res: any = await firstValueFrom(this.http.post('/mess/api/asistente-auth/mensaje', { inicio: true }).pipe(timeout(ESPERA_RESPUESTA_MS)));
+      const res: any = await firstValueFrom(this.http.post('mess/api/asistente-auth/mensaje', { inicio: true }).pipe(timeout(ESPERA_RESPUESTA_MS)));
       if (!res?.data?.activa) {
         this.acceso.iniciar();
         return;
@@ -89,7 +89,7 @@ export class ChatService {
   // Los botones vienen de mess, ya ordenados. Si no llegan, se puede seguir escribiendo
   private async cargarOperaciones(): Promise<void> {
     try {
-      const res: any = await firstValueFrom(this.http.get('/mess/api/asistente-auth/operaciones').pipe(timeout(ESPERA_CONVERSACION_MS)));
+      const res: any = await firstValueFrom(this.http.get('mess/api/asistente-auth/operaciones').pipe(timeout(ESPERA_CONVERSACION_MS)));
       const operaciones: any[] = res?.data?.operaciones ?? [];
       const accion = (op: any): AccionRapida => ({ id: op.id, etiqueta: op.texto, icono: op.icono, color: op.color ?? undefined, mensaje: op.mensaje ?? undefined });
       const principales = operaciones.filter(op => op.grupo === 'principal').map(accion);
@@ -169,7 +169,7 @@ export class ChatService {
     return {
       ...this.nuevoMensaje(m.role, m.content),
       fecha: m.fecha ? new Date(m.fecha) : new Date(),
-      documentos: m.documentos.map((d: any) => ({ nombre: d.nombre, url: `/mess/api${d.ruta}` }))
+      documentos: m.documentos.map((d: any) => ({ nombre: d.nombre, url: `mess/api${d.ruta}` }))
     };
   }
 

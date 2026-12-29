@@ -789,10 +789,19 @@ export class AsistenciaController extends BaseController {
 	med.PersonalLicenciaDiagnosticoMedicoFechaDiagnostico,
   lic.PersonalLicenciaTipoAsociadoId,
   lic.PersonalLicenciaCategoriaPersonalId,
+  lic.DescontarAPersonalId,
+  CASE
+    WHEN lic.DescontarAPersonalId IS NULL THEN 'Lince'
+    ELSE CONCAT(TRIM(perdes.PersonalApellido), ', ', TRIM(perdes.PersonalNombre))
+  END AS DescontarA,
+  licimp.PersonalLicenciaAplicaPeriodoId,
+  licimp.MovimientoIdPersonal,
+  licimp.MovimientoIdDescontarA,
 
     1
-    FROM PersonalLicencia lic 
+    FROM PersonalLicencia lic
     JOIN Personal persona ON persona.PersonalId = lic.PersonalId
+    LEFT JOIN Personal perdes ON perdes.PersonalId = lic.DescontarAPersonalId
     JOIN TipoInasistencia tli ON tli.TipoInasistenciaId = lic.PersonalTipoInasistenciaId
     LEFT JOIN PersonalSucursalPrincipal sucper ON sucper.PersonalId = persona.PersonalId AND sucper.PersonalSucursalPrincipalId = (SELECT MAX(a.PersonalSucursalPrincipalId) PersonalSucursalPrincipalId FROM PersonalSucursalPrincipal a WHERE a.PersonalId = persona.PersonalId)
  
