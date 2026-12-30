@@ -947,7 +947,7 @@ export class MovimientoStockController extends BaseController {
           (resStock[0]?.ProveedorId && resStock[0]?.ProveedorId == destProveedorId) ||
           (resStock[0]?.ObjetivoId && resStock[0]?.ObjetivoId == destObjetivoId)
         ) {
-          fieldErrors.push({ fieldTree: `efectos[${index}].StockId`, kind: 'server', message: `Lugar destino es igual al origen` });
+          fieldErrors.push({ fieldTree: `efectos[${index}].StockId`, kind: 'server', message: `Lugar destino es igual al origen.` });
         }
 
         const CantidadActual = resStock[0]?.StockStock || 0
@@ -1027,7 +1027,7 @@ export class MovimientoStockController extends BaseController {
         // de traer mas de 2 efectos identicos, es inconsistencia de datos
         if (resEfectosIdenticos.length > 2) {
           const efectosIds = resEfectosIdenticos.map((e: any) => e.EfectoId).join(', ')
-          fieldErrors.push({ fieldTree: `efectos[${index}].EfectoId`, kind: 'server', message: `Existen más de dos efectos para validar transformación a usado (inconsistencia de datos). EfectosId: ${efectosIds}` });
+          fieldErrors.push({ fieldTree: `efectos[${index}].EfectoId`, kind: 'server', message: `Existen más de dos efectos para validar transformación a usado (inconsistencia de datos). EfectosId: ${efectosIds}.` });
           continue;
         }
 
@@ -1128,7 +1128,7 @@ export class MovimientoStockController extends BaseController {
         );
 
       } else if (cantRegistros > 1) {
-        fieldErrors.push({ fieldTree: `efectos[${index}].StockId`, kind: 'server', message: `La ubicación destino tiene mas de un registro de stock para el efecto (inconsistencia de datos)` });
+        fieldErrors.push({ fieldTree: `efectos[${index}].StockId`, kind: 'server', message: `La ubicación destino tiene mas de un registro de stock para el efecto (inconsistencia de datos).` });
       }
     }
 

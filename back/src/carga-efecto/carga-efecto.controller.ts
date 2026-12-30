@@ -113,7 +113,7 @@ export class CargaEfectoController extends BaseController {
     for (const [idx, row] of atributos.entries()) {
       const nro = idx + 1;
       const atributoId = Number(row?.EfectoAtributoAtributoIngresoId) || null;
-      const valor = String(row?.EfectoAtributoValorId ?? '').replace(/\s+/g, ' ').trim();
+      const valor = String(row?.EfectoAtributoValor ?? '').replace(/\s+/g, ' ').trim();
 
       if (!atributoId) {
         fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoIngresoId`, kind: 'server', message: `Atributo #${nro}: debe seleccionar el atributo.` })
@@ -124,11 +124,11 @@ export class CargaEfectoController extends BaseController {
       
 
       if (!valor) {
-        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoValorId`, kind: 'server', message: `Atributo #${nro}: debe ingresar el valor.` })
+        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoValor`, kind: 'server', message: `Atributo #${nro}: debe ingresar el valor.` })
         continue;
       }
       if (valor.length > 40)
-        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoValorId`, kind: 'server', message: `Atributo #${nro}: el valor no puede superar los 40 caracteres (tiene ${valor.length}).` })
+        fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoValor`, kind: 'server', message: `Atributo #${nro}: el valor no puede superar los 40 caracteres (tiene ${valor.length}).` })
       if (atributosVistos.has(atributoId))
         fieldErrors.push({ fieldTree: `atributos[${idx}].EfectoAtributoAtributoIngresoId`, kind: 'server', message: `Atributo #${nro}: el atributo está repetido.` })
         
@@ -178,16 +178,15 @@ export class CargaEfectoController extends BaseController {
 
           EfectoAtributoId = await efectoController.altaEfectoIndividualQuerys(queryRunner, EfectoId, EfectoDescripcion, atributos, now, usuario, ip)
           await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, EfectoAtributoId);
-
-          await queryRunner.commitTransaction();
+          
+          // await queryRunner.commitTransaction();
         } catch (error:any) {
           EfectoAtributoId = (error.extended?.EfectoEfectoIndividualId) | 0
-          await this.rollbackTransaction(queryRunner);
+          // await this.rollbackTransaction(queryRunner);
           throw new ClientException('En Desarrollo.')
         }
-        
       }
-
+      await queryRunner.startTransaction();
       const efectos = [{StockId: (StockId? StockId : 102), EfectoId:EfectoId, EfectoIndividualId:EfectoAtributoId, Cantidad:Cantidad, Usado:0}]
       const movimientoCodigo = await movimientoStockController.insertMovimiento(queryRunner, req, res, null, null, ObjetivoId, null, '', now, efectos, null, null, !StockId, now, usuario, ip);
 
@@ -195,7 +194,8 @@ export class CargaEfectoController extends BaseController {
         // Impacto en Stock: resta el origen, suma el destino (el intermediario si existe)
         await movimientoStockController.aplicarMovimientoStock(queryRunner, req, res, null, null, ObjetivoId, null, efectos, null, null, !StockId, now, usuario, ip);
       }
-      
+      throw new ClientException('DEBUG')
+      await queryRunner.commitTransaction();
       this.jsonRes({}, res, 'Carga Exitosa');
     } catch (error) {
       await this.rollbackTransaction(queryRunner);
@@ -256,7 +256,7 @@ export class CargaEfectoController extends BaseController {
           SELECT 
             TRIM(ai.AtributoIngresoDescripcion) AS AtributoIngresoDescripcion,
             eei.EfectoAtributoAtributoIngresoId,
-            eei.EfectoAtributoIngresoValor
+            TRIM(eei.EfectoAtributoIngresoValor) AS EfectoAtributoIngresoValor
           FROM EfectoEfectoIndividualAtributoIngreso eei
           INNER JOIN AtributoIngreso ai ON ai.AtributoIngresoId = eei.EfectoAtributoAtributoIngresoId
           WHERE eei.EfectoId = @0 AND eei.EfectoEfectoIndividualId = @1
