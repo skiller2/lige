@@ -256,6 +256,11 @@ export class ChatBotController extends BaseController {
 
   async reinicia(req: Request, res: Response, next: NextFunction) {
     const chatId = String(req.body.chatId ?? '').trim()
+    // Desde Chat no se puede reiniciar una conversación activa de WhatsApp o de la PWA
+    const historial = botServer.iaHistorial[chatId]
+    if (historial && !historial.finished && historial.origen !== ChatOrigin.WEB)
+      return next(new ClientException(`Esta persona tiene una conversación activa en ${historial.origen}. No se puede reiniciar desde la web.`))
+
     // Se borra la sesión: el próximo mensaje arranca de cero en AUTH
     delete botServer.iaHistorial[chatId]
     const ret = {}
