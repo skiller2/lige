@@ -432,7 +432,7 @@ export class ChatBotController extends BaseController {
 
     // Chat solo lee y marca las conversaciones web: las de WhatsApp y la PWA se responden por su propio canal
     if (historial?.origen !== ChatOrigin.WEB)
-      return this.jsonRes({ 'response': [] }, res, 'ok');
+      throw new ClientException(`El origen de la conversación es distinto al de este medio (${historial?.origen}).`)
 
     const nuevos = historial?.msgs.filter(m => m?.sendIt !== true) ?? [];
 
