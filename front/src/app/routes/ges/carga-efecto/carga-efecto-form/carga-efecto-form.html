@@ -1,6 +1,6 @@
 <form (ngSubmit)="save()">
   <br>
-  <fieldset [disabled]=formEfecto().disabled()>
+  <!-- <fieldset [disabled]=formEfecto().disabled()> -->
   <nz-form-item class="marginElement">
     <nz-form-label [nzXs]="24" [nzSm]="24" [nzMd]="6">Efecto</nz-form-label>
     <nz-form-control [nzXs]="24" [nzSm]="24" [nzMd]="14" nzHasFeedback sfErrorTip>
@@ -29,6 +29,21 @@
       <input nz-input placeholder="" [formField]="formEfecto.Cantidad" type="number" />
     </nz-form-control>
   </nz-form-item>
+
+  @if(efecto().StockId){
+  <!-- <nz-form-item>
+    <nz-form-label [nzSpan]="6">StockId</nz-form-label>
+    <nz-form-control [nzSpan]="14" nzHasFeedback sfErrorTip>
+      <input nz-input placeholder="" [formField]="formEfecto.StockId" type="number" />
+    </nz-form-control>
+  </nz-form-item> -->
+  <nz-form-item>
+    <nz-form-label [nzSpan]="6">Origen</nz-form-label>
+    <nz-form-control [nzSpan]="14" nzHasFeedback sfErrorTip>
+      <input nz-input placeholder="" [formField]="formEfecto.Ubicacion" type="text"/>
+    </nz-form-control>
+  </nz-form-item>
+  }
 
   <nz-form-item>
     <nz-form-label [nzSpan]="6">Atributo</nz-form-label>
@@ -75,7 +90,7 @@
     </nz-form-item>
   </div>
   }
-  </fieldset>
+  <!-- </fieldset> -->
 
   @if (!formEfecto().disabled()) {
   <nz-form-item>

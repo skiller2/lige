@@ -256,6 +256,11 @@ export class ChatBotController extends BaseController {
 
   async reinicia(req: Request, res: Response, next: NextFunction) {
     const chatId = String(req.body.chatId ?? '').trim()
+    // Desde Chat no se puede reiniciar una conversación activa de WhatsApp o de la PWA
+    const historial = botServer.iaHistorial[chatId]
+    if (historial && !historial.finished && historial.origen !== ChatOrigin.WEB)
+      return next(new ClientException(`Esta persona tiene una conversación activa en ${historial.origen}. No se puede reiniciar desde la web.`))
+
     // Se borra la sesión: el próximo mensaje arranca de cero en AUTH
     delete botServer.iaHistorial[chatId]
     const ret = {}
@@ -432,7 +437,7 @@ export class ChatBotController extends BaseController {
 
     // Chat solo lee y marca las conversaciones web: las de WhatsApp y la PWA se responden por su propio canal
     if (historial?.origen !== ChatOrigin.WEB)
-      throw new ClientException(`El origen de la conversación es distinto al de este medio (${historial?.origen}).`)
+      return next(new ClientException(`El origen de la conversación es distinto al de este medio (${historial?.origen}).`))
 
     const nuevos = historial?.msgs.filter(m => m?.sendIt !== true) ?? [];
 
@@ -1094,7 +1099,7 @@ export class ChatBotController extends BaseController {
       const { EventoLogCodigo } = await this.eventoLogInicio(
         queryRunner,
         `Error conversación IA`,
-        { chatId, origen, agente: botServer.iaHistorial[chatId]?.agent, mensaje: message },
+        { message, data, origen, PersonalIdSesion, telefonoSesion, iaHistorial: botServer.iaHistorial[chatId] },
         usuarioLog,
         ip,
         'BOTIA'
@@ -1121,14 +1126,12 @@ export class ChatBotController extends BaseController {
     const data = Object(req.body.data)
     let resultado = null
     try {
-      if (chatId.startsWith(PREFIJO_CHAT_PWA))
-        throw new ClientException('Ese identificador está reservado para la PWA de asociados.')
 
       // Con una conversación activa por WhatsApp no se puede escribir desde la web
       const historial = botServer.iaHistorial[chatId]
       const activa = historial && !historial.finished
       if (activa && historial.origen !== ChatOrigin.WEB)
-        throw new ClientException(`Esta persona tiene una conversación activa por ${historial.origen}. No se puede enviar el mensaje desde la web. Debe reiniciar el chat para comenzar una nueva conversación.`)
+        throw new ClientException(`Esta persona tiene una conversación activa en ${historial.origen}. No se puede enviar el mensaje desde la web. Debe reiniciar el chat para comenzar una nueva conversación.`)
 
       resultado = await this.chatAgentProcess(chatId, message, data, ChatOrigin.WEB)
       resultado.nuevos.forEach(m => m.sendIt = true)
