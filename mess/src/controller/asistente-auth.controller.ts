@@ -20,8 +20,8 @@ import { asistenciaController, chatBotController } from "./controller.module.ts"
 
 // Parámetro general con las variables del ingreso a la PWA
 const PARAMETRO_PWA = 'PWAWA'
-// Valores numéricos obligatorios del parámetro (codigoWhatsappSiempre es booleano y se valida aparte)
-const CAMPOS_NUMERICOS_PWA = ['diasCodigoWhatsapp', 'minutosVencimientoCodigo', 'intentosCodigo', 'minutosSesion']
+// Valores numéricos obligatorios del parámetro
+const CAMPOS_NUMERICOS_PWA = ['diasValidacion', 'minutosVencimientoCodigo', 'intentosCodigo', 'minutosSesion']
 // Parámetro general con la detección del rostro; el umbral de similitud lo usa solo back
 const PARAMETRO_ROSTRO = 'ROSTR'
 const CAMPOS_DETECCION = ['intervaloDeteccionMs', 'tiempoEstableMs', 'tamanioMinimoRostro', 'desvioMaximoCentro', 'confianzaMinimaDeteccion', 'ladoFoto']
@@ -193,7 +193,7 @@ export class AsistenteAuthController extends BaseController {
   }
 
   // JSON de un parámetro general, sin valores por defecto: si falta algo falla solo este pedido
-  private async leerParametro(queryRunner: any, codigo: string, camposNumericos: string[], camposBooleanos: string[] = []) {
+  private async leerParametro(queryRunner: any, codigo: string, camposNumericos: string[]) {
     const rows = await queryRunner.query(`SELECT Parametros FROM ParametroGeneral WHERE ParametroGeneralCodigo = @0`, [codigo])
     if (!rows.length) {
       console.error(`[asistente-auth] No se encontró el parámetro general ${codigo}`)
@@ -208,10 +208,7 @@ export class AsistenteAuthController extends BaseController {
       throw new ClientException(MENSAJE_NO_DISPONIBLE)
     }
 
-    const faltantes = [
-      ...camposNumericos.filter(campo => valores?.[campo] == null || !Number.isFinite(Number(valores[campo]))),
-      ...camposBooleanos.filter(campo => typeof valores?.[campo] !== 'boolean')
-    ]
+    const faltantes = camposNumericos.filter(campo => valores?.[campo] == null || !Number.isFinite(Number(valores[campo])))
     if (faltantes.length) {
       console.error(`[asistente-auth] Al parámetro general ${codigo} le faltan valores: ${faltantes.join(', ')}`)
       throw new ClientException(MENSAJE_NO_DISPONIBLE)
@@ -226,11 +223,10 @@ export class AsistenteAuthController extends BaseController {
   }
 
   private async getParametrosPwa(queryRunner: any) {
-    const valores = await this.leerParametro(queryRunner, PARAMETRO_PWA, CAMPOS_NUMERICOS_PWA, ['codigoWhatsappSiempre'])
+    const valores = await this.leerParametro(queryRunner, PARAMETRO_PWA, CAMPOS_NUMERICOS_PWA)
 
     return {
-      codigoWhatsappSiempre: valores.codigoWhatsappSiempre as boolean,
-      diasCodigoWhatsapp: Number(valores.diasCodigoWhatsapp),
+      diasValidacion: Number(valores.diasValidacion),
       minutosVencimientoCodigo: Number(valores.minutosVencimientoCodigo),
       intentosCodigo: Number(valores.intentosCodigo),
       minutosSesion: Number(valores.minutosSesion),
@@ -304,7 +300,7 @@ export class AsistenteAuthController extends BaseController {
   // Si tiene que validar su identidad antes de vincular o de confirmar con el teléfono vinculado
   private async requiereValidacion(queryRunner: any, auth: any) {
     const p = await this.getParametrosPwa(queryRunner)
-    return !auth || !auth.WebAuthn || auth.FechaCodigo == null || auth.Codigo != null || p.codigoWhatsappSiempre || auth.DiasDesdeCodigo >= p.diasCodigoWhatsapp
+    return !auth || !auth.WebAuthn || auth.FechaCodigo == null || auth.Codigo != null || auth.DiasDesdeCodigo >= p.diasValidacion
   }
 
   async identificar(req: any, res: Response, next: NextFunction) {

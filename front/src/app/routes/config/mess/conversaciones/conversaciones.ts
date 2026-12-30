@@ -54,7 +54,6 @@ export class ConversacionesComponent {
   segundos = signal(3)
   showTools = signal(false)
   msgs = signal<any[]>([])
-  private inicio: number | null = null
 
   // La solapa queda creada al cambiar a otra: solo se consulta mientras está a la vista
   private visible = computed(() => this.params()?.['tab'] === 'conversaciones')
@@ -76,7 +75,7 @@ export class ConversacionesComponent {
 
       // exhaustMap: no se vuelve a consultar hasta tener la respuesta anterior
       const consulta = timer(0, segundos * 1000).pipe(
-        exhaustMap(() => this.apiService.getChatBotConversacionMensajes(chatId, this.msgs().at(-1)?.id ?? -1, this.inicio))
+        exhaustMap(() => this.apiService.getChatBotConversacionMensajes(chatId, this.msgs().at(-1)?.id ?? -1))
       ).subscribe(resp => this.agregarMensajes(resp))
       onCleanup(() => consulta.unsubscribe())
     })
@@ -101,7 +100,6 @@ export class ConversacionesComponent {
   seleccionar(conversacion: Conversacion) {
     if (conversacion.chatId !== this.chatId()) {
       this.msgs.set([])
-      this.inicio = null
       this.elegida.set(conversacion)
     }
     this.cargarConversaciones()
@@ -113,7 +111,6 @@ export class ConversacionesComponent {
 
   private agregarMensajes(resp: any) {
     if (!resp?.mensajes?.length) return
-    this.inicio = resp.inicio
     this.msgs.update(list => resp.reiniciada ? resp.mensajes : [...list, ...resp.mensajes])
   }
 }

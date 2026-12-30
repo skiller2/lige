@@ -502,14 +502,13 @@ export class ChatBotController extends BaseController {
         throw new ClientException('El id del último mensaje no es válido')
 
       const msgs: any[] = botServer.iaHistorial[chatId]?.msgs ?? []
-      // La fecha del primer mensaje identifica a la conversación: si se reinició, los ids vuelven a empezar
-      const inicio = msgs.find(m => m.fecha)?.fecha.getTime() ?? null
-      const reiniciada = msgs.length > 0 && (String(inicio) !== String(req.query.inicio ?? '') || ultimoId >= msgs.length)
+      // Si hay menos mensajes que los ya mostrados, la conversación se reinició: se manda completa
+      const reiniciada = msgs.length > 0 && ultimoId >= msgs.length
       const desde = reiniciada ? 0 : ultimoId + 1
       // El id es la posición: el aviso de cierre por inactividad se guarda sin id
       const mensajes = msgs.slice(desde).map((m, i) => ({ ...m, id: desde + i }))
 
-      return this.jsonRes({ mensajes, inicio, reiniciada }, res, 'ok')
+      return this.jsonRes({ mensajes, reiniciada }, res, 'ok')
     } catch (err) {
       return next(err)
     }

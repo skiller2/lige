@@ -533,9 +533,9 @@ export class ApiService {
     )
   }
 
-  getChatBotConversacionMensajes(chatId: string, ultimoId: number, inicio: number | null): Observable<any> {
+  getChatBotConversacionMensajes(chatId: string, ultimoId: number): Observable<any> {
     return this.http.get(`mess/api/chatbot/conversaciones/${encodeURIComponent(chatId)}`,
-      { ultimoId, inicio: inicio ?? '' }, { context: new HttpContext().set(SILENT_NOTIFICATION_ERROR, true) }).pipe(
+      { ultimoId }, { context: new HttpContext().set(SILENT_NOTIFICATION_ERROR, true) }).pipe(
       map((res: ResponseJSON<any>) => res.data),
       catchError(() => of(null))
     )
