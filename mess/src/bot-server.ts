@@ -416,6 +416,12 @@ export class BotServer {
 
           if (ctx.type == 'dispatch' || ctx.key?.fromMe) return
           try {
+            // Los audios no se pueden procesar: se avisa y no se llama a la IA
+            if (ctx.body.startsWith('_event_voice_note_')) {
+              await this.adapterProvider.sendMessage(ctx.from, 'No puedo escuchar audios. Por favor, escribime tu consulta por texto.', {})
+              return
+            }
+
             let message = ctx.body
             let data: any = {}
             await this.adapterProvider.typing(ctx.message_id, 3000)
