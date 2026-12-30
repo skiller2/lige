@@ -8,13 +8,16 @@ import { SearchService } from '../../../../services/search.service';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { disabled, form, FormField, submit } from '@angular/forms/signals';
+import { disabled, form, FormField, readonly, submit } from '@angular/forms/signals';
 import { EfectoSearchComponent } from "../../../../shared/efecto-search/efecto-search"
 import { AtributoIngreso } from '../../../../shared/schemas/efecto.schemas';
+import { NzNotificationService } from 'ng-zorro-antd/notification';
 
 interface Efecto {
   EfectoId: number | null;
   EfectoAtributoId: number;
+  StockId: number;
+  Ubicacion: string;
   EfectoDescripcion: string;
   Cantidad: number,
   atributos: Atributo[];
@@ -47,16 +50,18 @@ export class CargaEfectoFormComponent {
   crudAccion = input<string>('');
   ObjetivoId = input<number|null>(0);
   isLoading = signal(false)
-  private StockId = signal<number>(0)
   isVisible = signal<boolean>(false)
   private search = signal<number>(0)
 
   private apiService = inject(ApiService)
   private searchService = inject(SearchService)
+  private notification = inject(NzNotificationService)
   
   private readonly efectoDefault:Efecto = {
     EfectoId: NaN,
     EfectoAtributoId: NaN,
+    StockId: NaN,
+    Ubicacion: "",
     EfectoDescripcion: "",
     Cantidad: NaN,
     atributos: []
@@ -70,6 +75,7 @@ export class CargaEfectoFormComponent {
   readonly efecto = signal<Efecto>({...this.efectoDefault});
   readonly formEfecto = form(this.efecto, (p) => {
     disabled(p, () => this.crudAccion() === 'R');
+    readonly(p.Ubicacion, () => true);
   })
 
   readonly atributosIngresoCatalogo = toSignal(this.searchService.getAtributosIngreso(), { initialValue: [] as AtributoIngreso[] });
@@ -142,7 +148,7 @@ export class CargaEfectoFormComponent {
       let response = []
       try {
         response = await firstValueFrom(this.searchService.getEfectosIndividualesByValorId({EfectoId,AtributoId,Valor}));
-        if (response.length) this.isVisible.set(true)
+        if (response.length == 1) this.isVisible.set(true)
       } catch (_e) { }
       return response
     },
@@ -184,34 +190,47 @@ export class CargaEfectoFormComponent {
       const formValue = form().value();
       const values = {
         ...formValue,
-        atributos: formValue.atributos.map(({ EfectoAtributoValor, ...atributo }) => ({
-          ...atributo,
-          EfectoAtributoValorId: EfectoAtributoValor,
-        })),
         ObjetivoId: this.ObjetivoId(),
-        StockId: this.StockId(),
       };
       try {
         await firstValueFrom(this.apiService.addEfectoIndividual(values))
-      } catch (error) {
-        
+      } catch (e:any) {
+        // console.log(e);
+        const fieldErrors:any = e.error?.data?.fieldErrors;
+        let errorMsg: string = ''
+        if (fieldErrors) {
+          for (let index = fieldErrors.length - 1; index >= 0; index--) {
+            const field = fieldErrors[index].fieldTree;
+
+            if (field.startsWith('efectos[0].Cantidad')) {
+              fieldErrors[index].fieldTree = 'Cantidad';
+            } else if (field.startsWith('efectos[')) {
+              errorMsg += fieldErrors[index].message
+              fieldErrors.splice(index, 1);
+            }
+          }
+        }
+
+        if (errorMsg.length) this.notification.warning('Advertencia', errorMsg);
+        return this.apiService.formBackendErrors(form, fieldErrors);
       } finally {
         this.isLoading.set(false)
       }
+      return undefined
     });
   }
 
   clearForm(){
     this.formEfecto().reset({...this.efectoDefault})
-    this.StockId.set(0)
   }
 
   handleOk(): void {
-    this.StockId.set(this.efectoIndividual.value()[0].StockId)
     this.efecto.update(m => ({
       ...m,
       EfectoAtributoId: this.efectoIndividual.value()[0].EfectoEfectoIndividualId,
       EfectoDescripcion: this.efectoIndividual.value()[0].EfectoEfectoIndividualDescripcion,
+      StockId: this.efectoIndividual.value()[0].StockId,
+      Ubicacion: `${this.ubicacionLabel(this.efectoIndividual.value()[0])} (${this.efectoIndividual.value()[0].Tipo.toUpperCase()})`,
       Cantidad: this.efectoIndividual.value()[0].StockStock,
       atributos: this.efectoIndividual.value()[0].atributos.map((atr: any) => ({
         EfectoAtributoAtributoIngresoId: atr.EfectoAtributoAtributoIngresoId, 
@@ -222,7 +241,6 @@ export class CargaEfectoFormComponent {
   }
 
   handleCancel(): void {
-    this.StockId.set(0)
     this.isVisible.set(false);
   }
 
