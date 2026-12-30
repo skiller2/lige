@@ -434,6 +434,12 @@ export class BotServer {
               data = { location: { latitude, longitude, ctx } }
               message = `Ubicación compartida: Latitud: ${latitude}, Longitud: ${longitude}`
             }
+
+            // Si había una conversación web con este teléfono se cierra: se sigue en una nueva por WhatsApp
+            const historial = this.iaHistorial[ctx.from]
+            if (historial?.origen === ChatOrigin.WEB)
+              delete this.iaHistorial[ctx.from]
+
             const { nuevos } = await chatBotController.chatAgentProcess(ctx.from, message, data, ChatOrigin.MENSAJERIA)
 
             // Solo las respuestas de la IA (el mensaje del usuario también tiene debug false)

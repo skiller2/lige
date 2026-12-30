@@ -1124,6 +1124,13 @@ export class ChatBotController extends BaseController {
     try {
       if (chatId.startsWith(PREFIJO_CHAT_PWA))
         throw new ClientException('Ese identificador está reservado para la PWA de asociados.')
+
+      // Con una conversación activa por WhatsApp no se puede escribir desde la web
+      const historial = botServer.iaHistorial[chatId]
+      const activa = historial && !historial.finished
+      if (activa && historial.origen !== ChatOrigin.WEB)
+        throw new ClientException(`Esta persona tiene una conversación activa por ${historial.origen}. No se puede enviar el mensaje desde la web. Debe reiniciar el chat para comenzar una nueva conversación.`)
+
       resultado = await this.chatAgentProcess(chatId, message, data, ChatOrigin.WEB)
       resultado.nuevos.forEach(m => m.sendIt = true)
 
