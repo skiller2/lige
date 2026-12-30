@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, model, signal, OnDestroy, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { applyEach, disabled, form, FormField, minLength, required, submit, validate } from '@angular/forms/signals';
 
 import { SHARED_IMPORTS } from '@shared';
@@ -49,6 +50,7 @@ interface AgentsFormModel {
 })
 export class MessComponent implements OnInit, OnDestroy {
   private apiService = inject(ApiService)
+  private route = inject(ActivatedRoute)
 
   messInfo = signal({ 'msg': 'descansando' })
   ultimoDeposito = signal({ 'msg': 'descansando' })
@@ -219,6 +221,8 @@ export class MessComponent implements OnInit, OnDestroy {
       this.stopPolling()
     }
     this.pollingSubscription = interval(3000).subscribe(() => {
+      // Consultar marca los mensajes como enviados: solo con la solapa Chat a la vista
+      if (this.route.snapshot.params['tab'] !== 'chat') return
       const currentChatId = this.chatId()
       if (currentChatId) {
         this.apiService.getChatBotMsgs(currentChatId).subscribe({
