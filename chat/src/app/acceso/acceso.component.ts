@@ -27,10 +27,8 @@ export class AccesoComponent {
     this.cuit.set((evento.target as HTMLInputElement).value);
   }
 
-  // Al salir del campo: 20123456789 -> 20-12345678-9 (solo para mostrarlo: a mess se manda sin guiones)
   alSalirCuit(): void {
-    const numeros = this.cuit().replace(/\D/g, '');
-    if (numeros.length === 11) this.cuit.set(`${numeros.slice(0, 2)}-${numeros.slice(2, 10)}-${numeros.slice(10)}`);
+    this.cuit.set(this.cuit().replace(/\D/g, ''));
   }
 
   alEscribirCodigo(evento: Event): void {
