@@ -1095,7 +1095,7 @@ export class ChatBotController extends BaseController {
       const { EventoLogCodigo } = await this.eventoLogInicio(
         queryRunner,
         `Error conversación IA`,
-        { chatId, origen, agente: botServer.iaHistorial[chatId]?.agent, mensaje: message },
+        { message, data, origen, PersonalIdSesion, telefonoSesion, iaHistorial: botServer.iaHistorial[chatId] },
         usuarioLog,
         ip,
         'BOTIA'
