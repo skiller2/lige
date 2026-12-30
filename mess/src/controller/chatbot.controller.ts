@@ -430,6 +430,10 @@ export class ChatBotController extends BaseController {
 
     const historial = botServer.iaHistorial[chatId];
 
+    // Chat solo lee y marca las conversaciones web: las de WhatsApp y la PWA se responden por su propio canal
+    if (historial?.origen !== ChatOrigin.WEB)
+      return this.jsonRes({ 'response': [] }, res, 'ok');
+
     const nuevos = historial?.msgs.filter(m => m?.sendIt !== true) ?? [];
 
     historial?.msgs.forEach(m => { m.sendIt = true; });
