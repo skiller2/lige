@@ -168,13 +168,14 @@ export class CargaEfectoController extends BaseController {
       let StockId = req.body.StockId; 
       let EfectoAtributoId = req.body.EfectoAtributoId;
 
+      await queryRunner.startTransaction();
       await this.validarEfectoIndividualForm(queryRunner, EfectoId, EfectoDescripcion, Cantidad, atributos)
       
       if (!EfectoAtributoId) {
         
         await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, null)
         try {
-          await queryRunner.startTransaction();
+          // await queryRunner.startTransaction();
 
           EfectoAtributoId = await efectoController.altaEfectoIndividualQuerys(queryRunner, EfectoId, EfectoDescripcion, atributos, now, usuario, ip)
           await efectoController.validarEfectoDuplicado(queryRunner, EfectoId, EfectoAtributoId);
@@ -186,7 +187,7 @@ export class CargaEfectoController extends BaseController {
           throw new ClientException('En Desarrollo.')
         }
       }
-      await queryRunner.startTransaction();
+      
       const efectos = [{StockId: (StockId? StockId : 102), EfectoId:EfectoId, EfectoIndividualId:EfectoAtributoId, Cantidad:Cantidad, Usado:0}]
       const movimientoCodigo = await movimientoStockController.insertMovimiento(queryRunner, req, res, null, null, ObjetivoId, null, '', now, efectos, null, null, !StockId, now, usuario, ip);
 
@@ -194,7 +195,7 @@ export class CargaEfectoController extends BaseController {
         // Impacto en Stock: resta el origen, suma el destino (el intermediario si existe)
         await movimientoStockController.aplicarMovimientoStock(queryRunner, req, res, null, null, ObjetivoId, null, efectos, null, null, !StockId, now, usuario, ip);
       }
-      throw new ClientException('DEBUG')
+      
       await queryRunner.commitTransaction();
       this.jsonRes({}, res, 'Carga Exitosa');
     } catch (error) {
