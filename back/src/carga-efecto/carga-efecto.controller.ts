@@ -197,7 +197,7 @@ export class CargaEfectoController extends BaseController {
       }
       
       await queryRunner.commitTransaction();
-      this.jsonRes({}, res, 'Carga Exitosa');
+      this.jsonRes({}, res, 'Carga Exitosa.');
     } catch (error) {
       await this.rollbackTransaction(queryRunner);
       return next(error);

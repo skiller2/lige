@@ -835,15 +835,15 @@ export class DomicilioController extends BaseController {
       FROM Provincia pro
       WHERE pro.PaisId IN (@0) AND pro.iso3166_2 = @1
     `, [PaisId, iso3166_2]);
+    ProvinciaId = Provincia[0]?.ProvinciaId || null 
     if (Provincia.length && county) {
-      ProvinciaId = Provincia[0].ProvinciaId
       const Localidad = await queryRunner.query(`
         SELECT loc.LocalidadId
         FROM Localidad loc
         WHERE loc.PaisId IN (@0) AND loc.ProvinciaId IN (@1) AND loc.LocalidadDescripcion LIKE @2
       `, [PaisId, ProvinciaId, `%${county.replace(/^partido de\s+/i, '')}%`]);
+      LocalidadId = Localidad[0]?.LocalidadId || null
       if (Localidad.length && (suburb || city)) {
-        LocalidadId = Localidad[0].LocalidadId
         const Barrio = await queryRunner.query(`
           SELECT bar.BarrioId
           FROM Barrio bar
@@ -851,6 +851,14 @@ export class DomicilioController extends BaseController {
         `, [PaisId, ProvinciaId, LocalidadId, `%${suburb||city}%`]);
         BarrioId = Barrio.length? Barrio[0].BarrioId : null
       }
+    // Casos que el campo 'county'/Localidad no exista pero 'city'/Barrio si.
+    } else if (Provincia.length && !county && city) {
+      const Localidad = await queryRunner.query(`
+        SELECT loc.LocalidadId
+        FROM Localidad loc
+        WHERE loc.PaisId IN (@0) AND loc.ProvinciaId IN (@1) AND loc.LocalidadDescripcion LIKE @2
+      `, [PaisId, ProvinciaId, `%${city.replace(/^partido de\s+/i, '')}%`]);
+      LocalidadId = Localidad[0]?.LocalidadId || null
     }
 
     Address.address = { 
